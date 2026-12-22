@@ -2,7 +2,7 @@
 
 Juego de pixel art para el navegador. De día buceas en el río y consigues ingredientes; de noche cocinas y atiendes una izakaya con una deuda enorme y una abuela más enorme todavía.
 
-**Jugar:** https://nicolasmorebenjamin.github.io/laultimacola/
+**Jugar:** https://laultimacola.github.io/
 
 ## Controles
 
