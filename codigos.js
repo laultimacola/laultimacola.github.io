@@ -5,8 +5,8 @@ const CODIGOS = {
   '2468'() { if (Esc !== Rio || Rio.fin) { avisar('Ese código funciona de día, en el río.'); return; } G.llave = true; sfx.bien(); avisar('Llave de prueba: ve a la izquierda de la casa.', 5); } // PRUEBA: borrar esta línea para quitar la llave gratis
 };
 addEventListener('keydown', e => {
-  if (!/^\d$/.test(e.key) || e.repeat || e.ctrlKey || e.metaKey) return; auInit(); tecleado = (tecleado + e.key).slice(-8);
-  for (const c in CODIGOS) if (tecleado.endsWith(c)) { tecleado = ''; CODIGOS[c](); return; }
+  if (!/^\d$/.test(e.key) || e.repeat || e.ctrlKey || e.metaKey || escribe(e)) return; auInit(); tecleado = (tecleado + e.key).slice(-8);
+  for (const c in CODIGOS) if (tecleado.endsWith(c)) { tecleado = ''; if (Red.inv) Red.env({ cod: c }); else CODIGOS[c](); return; }
 });
 // Doña Brasa sube y baja las palmas, una y otra
 function baileDraw() {

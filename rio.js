@@ -65,13 +65,15 @@ const ESPERA = [['Hmm.', 'Creo que', 'eso… era mío.'], ['Ay.'], ['Ya va', 'la
 const DECO = [[arbol, 210], [arbol, 390], [arbol, 560], [arbol, OX + 128], [arbol, OX + 530], [arbol, OX + 1000], [arbol, OX + 1612], [arbol, 2560], [fardo, 2690], [fardo, 2730], [fardo, 3010], [arbol, 3120], [otono, 3790], [hongote, 3900], [otono, 3985], [otono, 4090], [hongote, 4240], [otono, 4330], [hongote, 4480], [otono, 4560], [otono, 4640], ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => [girasol, 2790 + i * 19 + (i > 2 ? 90 : 0)])];
 
 // ---------- Dash, bolsa y regreso desde un jefe ----------
-const Dash = { cd: 0, t: 0, d: 1 };
+let Dash = { cd: 0, t: 0, d: 1 };
 // puede: en el río solo desde el piso; en los combates, siempre
 function dash(p, puede = true) { if (J.dash && !puede) { sfx.tch(); avisar(G.aire && !p.agua ? 'Parece que perdí los poderes de dashear en el aire…' : 'El dash solo sale desde el piso.', 3); } else if (J.dash && Dash.cd <= 0) { Dash.cd = DASH_CD; Dash.t = .16; Dash.d = p.dir; sfx.salto(); noise(0, .12, .2, 1500); } return Dash.t > 0 ? Dash.d * 300 : 0; }
 function dashHud(x, y) { const l = Dash.cd <= 0; R(x, y, 44, 11, INK); R(x + 1, y + 1, 42 * (1 - Dash.cd / DASH_CD), 9, l ? '#48a050' : '#6c4c80'); T(l ? 'Dash Q' : Dash.cd.toFixed(1), x + 22, y + 2, '#fff', .5); }
-function regresar(x, luego) { fade = .001; fadeCb = () => { parts = []; floats = []; Esc = Rio; AU.mode = 'dia'; const p = Rio.p; p.x = x; p.y = suelo(x); p.vx = p.vy = 0; Rio.cam.x = clamp(x - W / 2, 0, MW - W); Rio.cam.y = 0; luego && luego(); }; }
+function regresar(x, luego) { fade = .001; fadeCb = () => { parts = []; floats = []; Esc = Rio; AU.mode = 'dia'; const p = Rio.p; p.x = x; p.y = suelo(x); p.vx = p.vy = 0; mg = Otro.mg = bolsa = Otro.bolsa = null; if (Rio.f2) { Object.assign(Rio.f2.p, { x: x + 24, y: suelo(x + 24), vx: 0, vy: 0, agua: false }); Rio.f2.cam = { x: clamp(x - W / 2, 0, MW - W), y: 0 }; } Rio.cam.x = clamp(x - W / 2, 0, MW - W); Rio.cam.y = 0; luego && luego(); }; }
 const cuadro = an => (G.correr ? 4 : 10) + (an % 6 | 0);
-function vidaHud(v, x, y) { T('Vida', x, y, '#ff9098', 0, INK); R(x + 27, y, 76, 8, INK); R(x + 28, y + 1, 74 * clamp(v, 0, 1), 6, v < .35 ? '#ff4048' : '#e85868'); R(x + 28, y + 1, 74 * clamp(v, 0, 1), 1, '#ffb0b0'); }
+// En los combates se ven las dos vidas: primero la propia
+function vidas(E) { const yo = act; cada(() => { const mio = act === yo, y = mio ? 0 : 34; vidaHud(E.ko > 0 ? 0 : E.hp / 4, 10, 12 + y); if (mio) dashHud(10, 28); }); }
+function vidaHud(v, x, y) { T(DOS ? BRUK.nombre : 'Vida', x, y, DOS ? PJC() : '#ff9098', 0, INK); R(x + 27, y, 76, 8, INK); R(x + 28, y + 1, 74 * clamp(v, 0, 1), 6, v < .35 ? '#ff4048' : '#e85868'); R(x + 28, y + 1, 74 * clamp(v, 0, 1), 1, '#ffb0b0'); }
 let bolsa = null;
 const cosas = () => [...(G.llave ? [{ k: 'llave', n: 'Llave musgosa', d: 'Abre algo a la izquierda de la casa. Úsala hoy.' }] : []), ...(G.palo ? [{ k: 'palo', n: 'Palo de la Reina', d: 'E: tirarlo. A alguien le va a gustar.' }] : []), ...Rio.bag.map(b => ({ k: b.k, n: PLATOS[b.k].ing + ' ' + '★'.repeat(b.s), d: PLATOS[b.k].kg + ' kg' }))];
 function bolsaUpd() {
@@ -91,6 +93,7 @@ const Rio = {
     hacerTerreno(); AU.mode = 'dia'; AU.fast = 1; mg = null; bolsa = null;
     this.sol = DIA_SEG + (G.mascota === 'risotto' ? 30 : 0); this.t = this.sol; this.bag = []; this.dr = []; this.air = 100; this.vida = 100; this.inv = 0; this.fin = false; this.topo = null; this.perro = null; this.surge = null;
     this.p = { x: OX + 60, y: 118, vx: 0, vy: 0, dir: 1, an: 0, agua: false, piso: true }; this.pet = { x: OX + 30, y: 118 };
+    this.ko = 0; this.tgt = null; if (Red.rol === 'host') { DOS = Red.ok; if (DOS) vestir(Red.look || G.look2 || LOOK2, BRUK2); } juntar(this, { cam: { x: OX, y: 0 }, p: { x: OX + 90, y: 118, vx: 0, vy: 0, dir: 1, an: 0, agua: false, piso: true }, vida: 100, air: 100, inv: 0, ko: 0, tgt: null });
     const listo = id => !(G.cort[id] > G.dia); this.en = []; this.paro = G.sinMod === G.dia;
     if (!this.paro) [OX + 448, OX + 742, OX + 1028, OX + 1492, 3216, 3702].forEach((x, i) => this.en.push({ k: 'sopa', id: 'm' + i, x, y: Math.min(suelo(x), AGUA + 5), bal: suelo(x) > AGUA + 20, st: listo('m' + i) ? 'cola' : 'corte' }));
     [OX + 512, OX + 975, OX + 1575, 2960, 4030].forEach((x, i) => this.en.push({ k: 'brocheta', id: 'r' + i, x, y: suelo(x) + 1, st: listo('r' + i) ? 'idle' : 'llora', pose: 'idle' }));
@@ -100,7 +103,7 @@ const Rio = {
     this.os = [OX + 265, OX + 420, OX + 655, OX + 835, OX + 1120, OX + 1240, OX + 1370, 3300, 3410, 3520, 3610].filter((_, i) => (i + G.dia) % 3).map(x => ({ x, y: suelo(x) + 2, a: false }));
     this.pz = Array.from({ length: 30 }, (_, i) => ({ x: i < 22 ? rnd(OX + 240, OX + 1450) : rnd(3270, 3600), y: i < 22 ? rnd(180, 330) : rnd(172, 215), v: rnd(8, 25) * pick([1, -1]), c: pick(['#f8c050', '#f07860', '#90e8d0', '#e0a0f0']) }));
     this.cam = { x: OX, y: 0 };
-    if (!G.intro) decir([['brasa', BRUK.nombre + '. Perdiste 47 duelos seguidos y ahora heredas una izakaya con 500.000 perlas de deuda. Qué suerte la tuya.'], ['bruk', '¿Y qué cocinamos?'], ['brasa', 'Lo que vuelve a crecer. Toma este cuchillo. Es de plástico: el bueno te lo tienes que ganar.'], ['brasa', 'Corta la cola del Modorro solo si ya creció. Si insistes, te avisan. Al tercer aviso, no vienen en todo un día.'], ['brasa', 'Lo que cortas cae al piso: pásale por encima para guardarlo. Y vuelve antes de que anochezca.'], ['garza', 'Primera cuota: 5.000 perlas al cerrar el día 3. Préstamos Garza. Sonríe, estás endeudado.']], () => { G.intro = true; avisar('Shift: correr. Q: dash. Tab: bolsa. P: ver todos los controles', 7); });
+    if (!G.intro) decir([['brasa', BRUK.nombre + '. Perdiste 47 duelos seguidos y ahora heredas una izakaya con 500.000 perlas de deuda. Qué suerte la tuya.'], ['bruk', '¿Y qué cocinamos?'], ['brasa', 'Lo que vuelve a crecer. Toma este cuchillo. Es de plástico: el bueno te lo tienes que ganar.'], ['brasa', 'Corta la cola del Modorro solo si ya creció. Si insistes, te avisan. Al tercer aviso, no vienen en todo un día.'], ['brasa', 'Lo que cortas cae al piso: pásale por encima para guardarlo. Y vuelve antes de que anochezca.'], ['garza', 'Primera cuota: 5.000 perlas al cerrar el día 3. Préstamos Garza. Sonríe, estás endeudado.']], () => { G.intro = true; avisar(DOS ? 'Shift: correr. Q: dash. P: controles. Las perlas y la nevera se comparten' : 'Shift: correr. Q: dash. Tab: bolsa. P: ver todos los controles', 7); });
     else if (G.llave) this.robo();
     else if (this.paro) decir([['mayor', 'Tres avisos, compañeros. Hoy ningún Modorro sale a la orilla.'], ['brasa', 'Te lo ganaste. Hoy toca espárrago, pinza y hongo.']]);
     else if (G.dia === 2) decir([['lia', 'Inspección de Bienestar Animal. ¿Esas colas tienen consentimiento?'], ['bruk', '…Consentimiento dudoso.'], ['lia', 'Lo anoto. Los Modorros montaron un piquete al otro lado del río. Más allá hay llanura, laguna y bosque. Y resérvame mesa.']]);
@@ -118,17 +121,18 @@ const Rio = {
   },
   soltar(k, x, y, s = 0, vx = rnd(-30, 30)) { this.dr.push({ k, x, y, s, vx, vy: -150, t: 0 }); },
   tirarPalo() { G.palo = false; const p = this.p; this.soltar('palo', p.x, p.y - 20, 0, p.dir * 130); this.dr[this.dr.length - 1].tirado = true; this.perro = { x: this.cam.x - 40, st: 'va' }; sfx.salto(); },
-  kg() { return this.bag.reduce((s, b) => s + PLATOS[b.k].kg, 0); }, max: () => 12 + G.mej.nevera * 6 + (G.mascota === 'pinzas' ? 4 : 0),
+  kg() { return this.bag.reduce((s, b) => s + PLATOS[b.k].kg, 0); }, max: () => 12 + (DOS ? 6 : 0) + G.mej.nevera * 6 + (G.mascota === 'pinzas' ? 4 : 0),
   cerca() {
     const p = this.p; let b = null, bd = 30;
-    for (const e of this.en) { const d = Math.hypot(e.x - p.x, (e.y - p.y) * .8), corte = e.k === 'sopa' && e.st === 'corte' && !(e.eco > 0); if (d < bd && (e.st === 'cola' || e.st === 'idle' || corte)) { bd = d; b = e; } }
+    for (const e of this.en) { if (ocupado(e)) continue; const d = Math.hypot(e.x - p.x, (e.y - p.y) * .8), corte = e.k === 'sopa' && e.st === 'corte' && !(e.eco > 0); if (d < bd && (e.st === 'cola' || e.st === 'idle' || corte)) { bd = d; b = e; } }
     for (const o of this.os) if (!o.a && Math.hypot(o.x - p.x, o.y - p.y) < 20) return { ost: o };
     if (b) return b; if (Math.abs(p.x - 105) < 32) return { puerta: 1 }; if (p.x > OX - 10 && p.x < OX + 95 && !p.agua) return { casa: 1 }; if (Math.abs(p.x - OX - 1690) < 50 && G.dia >= 2) return { jefe: 1 }; return null;
   },
-  bichoCerca() { if (!G.domar) return null; const p = this.p; return this.en.find(e => e.k !== G.mascota && Math.hypot(e.x - p.x, (e.y - p.y) * .8) < 32); },
+  bichoCerca() { if (!G.domar) return null; const p = this.p; return this.en.find(e => !ocupado(e) && e.k !== G.mascota && Math.hypot(e.x - p.x, (e.y - p.y) * .8) < 32); },
   herir(n, vx) { if (this.inv > 0) return; this.inv = 1.4; this.vida -= n; this.p.vx = vx; this.p.vy = -60; shake = .25; sfx.golpe(); flota('-' + n, this.p.x, this.p.y - 30, '#ff7060'); },
   // Perder un combate cuesta la mitad de lo que llevas. La llave y el palo no se pierden
-  caer() { const n = Math.ceil(this.bag.length / 2); for (let i = 0; i < n; i++) this.bag.splice(Math.random() * this.bag.length | 0, 1); this.vida = 50; this.air = 100; this.inv = 2; avisar(n ? 'Perdiste la mitad de la bolsa: ' + n + (n > 1 ? ' ingredientes.' : ' ingrediente.') : 'Te derrotaron, pero no llevabas nada.', 5); },
+  caer() { const n = Math.ceil(this.bag.length / 2); for (let i = 0; i < n; i++) this.bag.splice(Math.random() * this.bag.length | 0, 1); this.vida = 50; this.air = 100; this.inv = 2; this.ko = 0; if (this.f2) Object.assign(this.f2, { vida: 50, air: 100, inv: 2, ko: 0 }); avisar(n ? 'Perdiste la mitad de la bolsa: ' + n + (n > 1 ? ' ingredientes.' : ' ingrediente.') : 'Te derrotaron, pero no llevabas nada.', 5); },
+  revive() { this.vida = 50; this.air = 70; },
   guarda(e, s) {
     this.soltar(e.k, e.x + (e.k === 'sopa' ? 16 : 0), e.y - 18, s); G.cort[e.id] = G.dia + COLA_DIAS;
     sfx.pop(); if (s === 3) setTimeout(sfx.bien, 120); flota('¡pop!', e.x, e.y - 30, '#fff'); flota('★'.repeat(s), e.x, e.y - 18, '#ffd040'); chispas(e.x + (e.k === 'sopa' ? 16 : 0), e.y - 12, 16, ['#ffe070', '#fff', '#ffa8c0'], 90);
@@ -148,13 +152,13 @@ const Rio = {
       G.avisos++; sfx.mal(); q.mira = 2; q.st = 'mira'; q.frase = ['Todavía', 'crece…']; if (G.avisos >= 3) { G.avisos = 0; G.sinMod = G.dia + 1; decir([['mayor', 'Tercer aviso. Mañana no viene ningún Modorro. Está en el acta.']]); } else avisar('Aviso ' + G.avisos + ' de 3: esa cola todavía está creciendo.', 3); return;
     }
     if (this.kg() + PLATOS[q.k].kg > this.max()) { avisar('La nevera está llena. Vuelve a casa o amplíala.'); sfx.mal(); return; }
-    this.p.vx = this.p.vy = 0;
+    this.p.vx = this.p.vy = 0; this.tgt = q;
     if (q.k === 'sopa') mgCorte(ARMAS[G.mej.filo], G.mej.filo, s => { this.guarda(q, s); q.st = 'corte'; q.eco = 5; avisar(G.reina === 'paz' ? 'Lo notará en 5 segundos. La Reina ya le explicó.' : 'Lo notará en 5 segundos. ¡Recoge y aléjate!'); });
     if (q.k === 'risotto') mgCorte('Corta el sombrero: 2 cortes', G.mej.filo, s => { this.guarda(q, s); q.st = 'corte'; if (s === 1) { this.t = Math.max(1, this.t - 15); avisar('Esporas: te dormiste 15 segundos.'); } }, 2);
     if (q.k === 'pinzas') mgRed(s => { if (!s) { q.st = 'huye'; sfx.mal(); avisar('Se escapó y avisó a los demás.'); this.en.forEach(e => { if (e.k === 'pinzas' && e.st === 'cola' && Math.abs(e.x - q.x) < 160) e.susto = 4; }); } else { this.guarda(q, s); q.st = 'corte'; } });
     if (q.k === 'brocheta') { this.p.x = q.x - 34; this.p.y = suelo(this.p.x); this.p.dir = 1; mgDuelo(q, s => { if (!s) { this.herir(25, -190); this.p.vy = -170; avisar('«Touché», dice la rana. Vuelve cuando practiques.'); } else { this.guarda(q, s); q.st = 'llora'; } }); }
   },
-  domar(e) { mgCorte('Caricias: 3 veces con calma', 1, s => { if (s >= 2) { G.mascota = e.k; this.pet = { x: e.x, y: e.y }; if (e.k === 'risotto') { this.sol += 30; this.t += 30; } sfx.bien(); chispas(e.x, e.y - 14, 20, ['#ff80a0', '#fff', '#ffe070'], 90); avisar('¡' + BICHO[e.k][0] + ' te sigue! ' + BICHO[e.k][1], 5); } else { sfx.mal(); avisar('Te miró raro. Inténtalo con más calma.'); } }, 3); },
+  domar(e) { this.tgt = e; mgCorte('Caricias: 3 veces con calma', 1, s => { if (s >= 2) { G.mascota = e.k; this.pet = { x: e.x, y: e.y }; if (e.k === 'risotto') { this.sol += 30; this.t += 30; } sfx.bien(); chispas(e.x, e.y - 14, 20, ['#ff80a0', '#fff', '#ffe070'], 90); avisar('¡' + BICHO[e.k][0] + ' te sigue! ' + BICHO[e.k][1], 5); } else { sfx.mal(); avisar('Te miró raro. Inténtalo con más calma.'); } }, 3); },
   volver(tarde) { if (this.fin) return; this.fin = true; for (const b of this.bag) for (let i = 0; i < RACIONES; i++) G.stock[b.k].push(tarde ? Math.max(1, b.s - 1) : b.s); G.enojo = this.bag.length > 5 ? this.bag.length - 3 : 0; ir(Carta); },
   desmayo() { const b = this.bag.length ? [pick(this.bag)] : []; this.bag = b; this.air = 1; decir([['modorro', '…'], ['modorro', '…Ay.'], ['brasa', 'Te sacó del agua un Modorro. Eso sí que es vergüenza. ' + (b.length ? 'Solo salvaste un ingrediente.' : 'Y no traías nada.')]], () => this.volver()); },
   recoger(o) {
@@ -163,12 +167,14 @@ const Rio = {
     if (this.kg() + PLATOS[o.k].kg > this.max()) { if (!aviso) avisar('No entra en la nevera.', 1.5); return false; } this.bag.push({ k: o.k, s: o.s }); sfx.moneda(); flota('+' + PLATOS[o.k].ing, this.p.x, this.p.y - 34, '#ffe070'); return true;
   },
   upd(dt) {
-    const p = this.p; if (this.fin) return; if (J.bolsa) { bolsa = { i: 0 }; sfx.mov(); return; }
-    this.t -= dt; AU.fast = this.t < 40 ? 1.3 : 1;
+    if (this.fin) return; this.mundo(dt); if (!dlg && !this.fin) this.jugador(dt);
+  },
+  mundo(dt) { // tiempo, criaturas y objetos: una vez por cuadro, juegue uno o jueguen dos
+    const p = this.p; this.t -= dt; AU.fast = this.t < 40 ? 1.3 : 1;
     if (this.t <= 0) { decir([['brasa', 'Se hizo de noche. Lo que traes ya perdió frescura, pero la persiana sube igual.']], () => this.volver(true)); return; }
     if (this.t < 45 && this.t + dt >= 45) avisar('Atardece. Conviene volver a la casa.', 4);
     for (const e of this.en) {
-      if (e.eco > 0) { e.eco -= dt; if (e.eco <= 0) { e.st = 'mira'; e.mira = 2.6; e.frase = G.reina === 'paz' ? ['Ah.', 'Con permiso', 'real. Bueno.'] : pick(ESPERA); if (G.reina !== 'paz') { if (Math.hypot(e.x - p.x, e.y - p.y) < 100) { this.herir(25, Math.sign(p.x - e.x || 1) * 200); avisar('Indignación muy tardía: te alcanzó.'); } this.surge = { x: e.x, y: e.y - 10, r: 0 }; } sfx.voz(120); } }
+      if (e.eco > 0) { e.eco -= dt; if (e.eco <= 0) { e.st = 'mira'; e.mira = 2.6; e.frase = G.reina === 'paz' ? ['Ah.', 'Con permiso', 'real. Bueno.'] : pick(ESPERA); if (G.reina !== 'paz') { cada(() => { const p = this.p; if (!(this.ko > 0) && Math.hypot(e.x - p.x, e.y - p.y) < 100) { this.herir(25, Math.sign(p.x - e.x || 1) * 200); avisar('Indignación muy tardía: te alcanzó.'); } }); this.surge = { x: e.x, y: e.y - 10, r: 0 }; } sfx.voz(120); } }
       if (e.mira > 0) { e.mira -= dt; if (e.mira <= 0) e.st = 'corte'; }
       if (e.k === 'risotto') { e.x = e.x0 + Math.sin(clock * .2 + e.ph) * 16; e.y = suelo(e.x) + 1; }
       if (e.k === 'pinzas') { e.susto = Math.max(0, (e.susto || 0) - dt); if (e.st === 'huye') { e.x += 70 * dt; if (e.x > e.x0 + 60) { e.st = 'cola'; e.x0 = e.x; e.susto = 5; } } else e.x = clamp(e.x + Math.cos(clock * .5 + e.ph) * (e.susto ? 30 : 7) * dt, e.x0 - 30, e.x0 + 30); e.y = suelo(e.x); }
@@ -176,10 +182,14 @@ const Rio = {
     }
     if (this.surge) { this.surge.r += 130 * dt; if (this.surge.r > 110) this.surge = null; }
     // Objetos en el piso: caen, se hunden despacio y se recogen al pasar
-    for (const o of this.dr) { o.t += dt; const s = suelo(o.x), mo = o.y > AGUA + 4; o.vy = mo ? Math.min(o.vy + 200 * dt, 26) : o.vy + 480 * dt; o.vx *= 1 - dt * (o.y >= s - 1 ? 8 : 1); o.x = clamp(o.x + o.vx * dt, 20, MW - 20); o.y += o.vy * dt; if (o.y >= suelo(o.x)) { if (o.vy > 60) sfx.tch(); o.y = suelo(o.x); o.vy = o.vy > 90 ? -o.vy * .35 : 0; } if (o.t > .55 && Math.hypot(o.x - p.x, o.y - p.y + (p.agua ? 6 : 4)) < 22 && this.recoger(o)) o.fin = true; }
+    for (const o of this.dr) { o.t += dt; const s = suelo(o.x), mo = o.y > AGUA + 4; o.vy = mo ? Math.min(o.vy + 200 * dt, 26) : o.vy + 480 * dt; o.vx *= 1 - dt * (o.y >= s - 1 ? 8 : 1); o.x = clamp(o.x + o.vx * dt, 20, MW - 20); o.y += o.vy * dt; if (o.y >= suelo(o.x)) { if (o.vy > 60) sfx.tch(); o.y = suelo(o.x); o.vy = o.vy > 90 ? -o.vy * .35 : 0; } }
     this.dr = this.dr.filter(o => !o.fin);
     if (this.topo && this.topo.v) { this.topo.x += this.topo.v * dt; if (this.topo.x > this.p.x + 400) this.topo = null; }
     if (this.perro) { const f = this.perro, o = this.dr.find(o => o.tirado); if (f.st === 'va') { if (!o) f.st = 'huye'; else { const d = o.x - f.x; f.x += Math.sign(d) * 170 * dt; f.dir = Math.sign(d); if (Math.abs(d) < 12 && o.t > .8) { f.st = 'huye'; f.palo = true; o.fin = true; this.dr = this.dr.filter(o => !o.fin); sfx.bien(); avisar('Un Fregón se llevó el palo. Se lo ve feliz.', 4); } } } else { f.dir = 1; f.x += 190 * dt; if (f.x > this.cam.x + W + 60) this.perro = null; } }
+    for (const f of this.pz) { f.x += f.v * dt; if (suelo(f.x) < f.y + 10) { f.v *= -1; f.x += f.v * dt * 3; } }
+  },
+  jugador(dt) {
+    if (J.bolsa) { bolsa = { i: 0 }; sfx.mov(); return; } const p = this.p; for (const o of this.dr) if (!o.fin && o.t > .55 && Math.hypot(o.x - p.x, o.y - p.y + (p.agua ? 6 : 4)) < 22 && this.recoger(o)) o.fin = true; this.dr = this.dr.filter(o => !o.fin);
     const vm = 78 * (1 + G.mej.aletas * .2) * (G.correr ? 1.2 : 1), ax = (K.right ? 1 : 0) - (K.left ? 1 : 0), ay = (K.down ? 1 : 0) - (K.up ? 1 : 0);
     if (ax) p.dir = ax; const era = p.agua; p.agua = p.y > AGUA + 8;
     if (p.agua !== era) { chispas(p.x, AGUA, 10, ['#fff', '#a0f0f0'], 70); sfx.plaf(); if (p.agua) p.vy *= .35; }
@@ -194,15 +204,22 @@ const Rio = {
     if (dv) { p.vx = dv; if (p.vy > 0) p.vy = 0; this.inv = Math.max(this.inv, .1); parts.push({ x: p.x, y: p.y - rnd(4, 24), vx: -dv * .2, vy: 0, t: .3, c: '#fff', g: 0 }); }
     this.air = clamp(this.air + (p.agua && !sup ? -4.5 * (G.correr ? 1.4 : 1) * (G.mascota === 'sopa' ? .65 : 1) : 20) * dt, -1, 100);
     p.x = clamp(p.x + p.vx * dt, 12, MW - 14); p.y += p.vy * dt; const s = suelo(p.x); p.piso = false; if (p.y >= s || (!p.agua && p.vy >= 0 && p.y > s - 9 && s < AGUA + 6)) { p.y = s; p.vy = Math.min(0, p.vy); p.piso = true; }
-    if (G.mascota) { const m = this.pet, mx = p.x - p.dir * 36; m.x += (mx - m.x) * Math.min(1, dt * 3); m.y += (Math.min(suelo(m.x), p.agua ? p.y + 4 : MH) - m.y) * Math.min(1, dt * 7); if (Math.abs(m.x - p.x) > 400) m.x = p.x; }
+    if (G.mascota && !SEG) { const m = this.pet, mx = p.x - p.dir * 36; m.x += (mx - m.x) * Math.min(1, dt * 3); m.y += (Math.min(suelo(m.x), p.agua ? p.y + 4 : MH) - m.y) * Math.min(1, dt * 7); if (Math.abs(m.x - p.x) > 400) m.x = p.x; }
     for (const q of this.pin) { q.yy = q.y + Math.sin(clock * 1.1 + q.ph) * q.r; q.xx = q.x + Math.cos(clock * .6 + q.ph) * 20; if (Math.hypot(q.xx - p.x, q.yy - (p.y - 10)) < 17) this.herir(20, Math.sign(p.x - q.xx || 1) * 170); }
-    for (const f of this.pz) { f.x += f.v * dt; if (suelo(f.x) < f.y + 10) { f.v *= -1; f.x += f.v * dt * 3; } }
     if (!p.agua) this.vida = Math.min(100, this.vida + 1.5 * dt);
-    if (this.vida <= 0) { this.vida = 1; decir([['brasa', 'Te dieron una paliza. Te traje a casa, pero la mitad de la bolsa quedó por el camino.']], () => regresar(OX + 60, () => this.caer())); return; }
-    if (this.air <= 0) { this.desmayo(); return; }
+    if (this.vida <= 0) { if (cae(8)) return; this.vida = 1; decir([['brasa', 'Te dieron una paliza. Te traje a casa, pero la mitad de la bolsa quedó por el camino.']], () => regresar(OX + 60, () => this.caer())); return; }
+    if (this.air <= 0) { if (cae(8)) return; this.desmayo(); return; }
     if (J.domar) { const b = this.bichoCerca(); if (b) this.domar(b); else if (!G.domar) avisar('Para domar, primero compra todas las mejoras.'); }
     else if (J.act) { const q = this.cerca(); if (q) this.actuar(q); }
+    this.tras(dt);
+  },
+  tras(dt) { // cada jugador tiene su propia cámara
+    const p = this.p;
     this.cam.x += (clamp(p.x - W / 2 + p.dir * 24, 0, MW - W) - this.cam.x) * Math.min(1, dt * 4); this.cam.y += (clamp(p.y - 125, 0, MH - H) - this.cam.y) * Math.min(1, dt * 5);
+  },
+  dibPJ() {
+    const p = this.p; if (this.ko > 0) return burbuja(p, this.ko); marca(p, p.y - (p.agua ? 34 : 52));
+    if (!(this.inv > .12 && clock * 14 % 2 < 1)) { if (p.agua) D(swimmer(p.an % 2 | 0), p.x, p.y + 3, p.dir < 0); else D(human(BRUK, !p.piso ? 4 : Math.abs(p.vx) > 8 ? cuadro(p.an) : 0), p.x, p.y + 2, p.dir < 0); }
   },
   draw() {
     // La cámara se redondea junto con el personaje: así no tiembla al correr
@@ -238,15 +255,16 @@ const Rio = {
     if (this.topo) D(topadillo(this.topo.llave), this.topo.x, suelo(this.topo.x) + 2, this.topo.v > 0); if (this.perro) D(fregon(clock * 10 % 2 | 0, !!this.perro.palo), this.perro.x, suelo(this.perro.x) + 2, this.perro.dir > 0);
     if (this.surge) { g.strokeStyle = '#ffe070'; g.lineWidth = 2; g.beginPath(); g.arc(this.surge.x, this.surge.y, this.surge.r, 0, 7); g.stroke(); }
     if (G.mascota) D(bicho(G.mascota), this.pet.x, this.pet.y + 2, p.dir > 0, .6);
-    if (!(this.inv > .12 && clock * 14 % 2 < 1)) { if (p.agua) D(swimmer(p.an % 2 | 0), p.x, p.y + 3, p.dir < 0); else D(human(BRUK, !p.piso ? 4 : Math.abs(p.vx) > 8 ? cuadro(p.an) : 0), p.x, p.y + 2, p.dir < 0); }
+    cada(() => this.dibPJ());
     fx();
     if (ay > -10 && ay < H + 10) { g.globalAlpha = .3; for (let x = cx - cx % 4; x < cx + W; x += 4) if (suelo(x) > AGUA) R(x, AGUA + Math.sin(x * .06 + clock * 2) * 1.5, 4, 8, '#58d0d0'); g.globalAlpha = 1; for (let x = cx - cx % 4; x < cx + W; x += 4) if (suelo(x) > AGUA) R(x, AGUA + Math.sin(x * .06 + clock * 2) * 1.5, 4, 1, (x >> 2) % 7 < 3 ? '#fff' : '#b0f0e8'); }
     const c = !mg && !dlg && this.cerca(), bc = !mg && !dlg && this.bichoCerca(); if (c) { const x = c.ost ? c.ost.x : c.x || p.x, y = (c.ost ? c.ost.y - 16 : c.x ? c.y - 46 : p.y - 46) + Math.sin(clock * 5) * 2, s = c.ost ? 'E abrir' : c.casa ? 'E tocar la puerta' : c.puerta ? 'E puerta de musgo' : c.jefe ? (G.jefe ? 'E revancha' : 'E negociar') : c.k === 'sopa' ? (c.st === 'corte' ? 'Está creciendo' : 'E cortar') : c.k === 'brocheta' ? 'E batirse' : c.k === 'risotto' ? 'E cortar hongo' : 'E lanzar red'; T(s, x, y, c.st === 'corte' ? '#ff9080' : '#ffe070', .5, INK); }
     if (bc) T('F domar', bc.x, bc.y - 58, '#ffa8c0', .5, INK);
     g.restore(); if (q === 2) R(0, 0, W, H, 'rgba(255,96,48,.13)');
-    const hx = p.x - cx, tapa = hx < 118 && p.y - cy - 46 < 74; g.globalAlpha = tapa ? .3 : 1; // el panel no tapa al personaje
+    const hx = p.x - cx, tapa = hx < (DOS ? 212 : 118) && p.y - cy - 46 < (DOS ? 56 : 74); g.globalAlpha = tapa ? .3 : 1; // el panel no tapa al personaje
     panel(6, 6, 86, 35); T('Vida', 11, 10, '#ff9098'); R(38, 11, 48, 6, INK); R(39, 12, 46 * clamp(this.vida / 100, 0, 1), 4, this.vida < 35 && clock * 6 % 2 < 1 ? '#fff' : '#e85868');
     T('Aire', 11, 20, '#a0f0f0'); R(38, 21, 48, 6, INK); R(39, 22, 46 * clamp(this.air / 100, 0, 1), 4, this.air < 30 ? '#ff6058' : '#58d8d8'); T('Sol', 11, 30, '#ffe080'); R(38, 31, 48, 6, INK); R(39, 32, 46 * clamp(this.t / this.sol, 0, 1), 4, '#ffc040');
+    if (DOS) como(1 - act, () => { const o = this.p, sx = o.x - cx; if (sx < 0 || sx > W) { g.globalAlpha = 1; T(sx < 0 ? '←' : '→', sx < 0 ? 6 : W - 6, 100, PJC(), sx < 0 ? 0 : 1, INK, 2); g.globalAlpha = tapa ? .3 : 1; } panel(98, 6, 86, 25, '#2b1d45', PJC()); T('Vida', 103, 10, '#ff9098'); R(130, 11, 48, 6, INK); R(131, 12, 46 * (this.ko > 0 ? 0 : clamp(this.vida / 100, 0, 1)), 4, this.vida < 35 && clock * 6 % 2 < 1 ? '#fff' : '#e85868'); T('Aire', 103, 20, '#a0f0f0'); R(130, 21, 48, 6, INK); R(131, 22, 46 * clamp(this.air / 100, 0, 1), 4, this.air < 30 ? '#ff6058' : '#58d8d8'); });
     dashHud(6, 45); T(G.correr ? 'Corre' : 'Camina', 55, 48, '#fff', 0, INK); let ix = 6; for (const k of ['llave', 'palo']) if (G[k]) { g.drawImage(ingr(k), ix, 60); ix += 18; } if (G.avisos) T('Avisos ' + G.avisos + '/3', ix, 63, '#ff9080', 0, INK);
     g.globalAlpha = hx > W - 122 && p.y - cy - 46 < 34 ? .3 : 1;
     panel(W - 104, 6, 98, 25); T('Día ' + G.dia, W - 99, 10, '#ffd070'); T(plata(G.din), W - 11, 10, '#fff', 1); T('Nevera ' + this.kg() + '/' + this.max() + ' kg', W - 99, 20, '#c8b0e0');

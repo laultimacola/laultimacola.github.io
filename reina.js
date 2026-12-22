@@ -34,9 +34,10 @@ const DURA = { almohada: 4, cola: 4.4, ronquido: 4.4, loto: 4.6, salto: 4, luna:
 const AVISO_AT = { cola: '¡Salta las olas!', loto: '¡Rebotan!', salto: '¡Mira la sombra!', luna: '¡Sal de la luz!', burbuja: '¡Revienta las burbujas con E!', muro: '¡Busca el hueco!', caos: '¡Todo junto!' };
 const ReinaFuerza = {
   pausable: true,
-  init() { G.aire = true; AU.mode = 'jefe'; AU.step = 0; this.p = { x: 50, y: 180, vy: 0, dir: 1, an: 0 }; this.hp = 4; this.max = REINA_VIDA; this.v = this.max; this.fase = 1; this.inv = 0; this.b = []; this.st = 'siesta'; this.t = 1.8; this.e = 0; this.sd = 0; this.n = 0; this.c = 0; this.ult = ''; this.golpe = 0; this.em = 0; this.qx = REINA_CASA; this.qy = 0; this.limpio = true; this.fin = false; avisar('E de cerca: golpear. Dormida recibe el doble', 4); },
-  dano() { if (this.inv > 0 || this.fin) return; this.limpio = false; this.hp--; this.inv = 1.3; shake = .3; sfx.golpe(); if (this.hp <= 0) { this.fin = true; decir([['reina', 'Cinco minutitos más… fuera de aquí.'], ['bruk', '(Conservo la llave. Puedo volver a intentarlo hoy.)']], () => regresar(150, () => Rio.caer())); } },
-  poner(s) { this.st = s; this.t = DURA[s]; this.e = 0; this.c = .75; this.sd = 0; this.qx = REINA_CASA; this.qy = 0; this.dio = false; },
+  init() { G.aire = true; AU.mode = 'jefe'; AU.step = 0; this.p = { x: 50, y: 180, vy: 0, dir: 1, an: 0 }; this.hp = 4; this.max = REINA_VIDA * (DOS ? 1.6 : 1); this.ko = 0; this.bl = 0; this.v = this.max; this.fase = 1; this.inv = 0; this.b = []; this.st = 'siesta'; this.t = 1.8; this.e = 0; this.sd = 0; this.n = 0; this.c = 0; this.ult = ''; this.golpe = 0; this.em = 0; this.qx = REINA_CASA; this.qy = 0; this.limpio = true; this.fin = false; juntar(this, { p: { x: 24, y: 180, vy: 0, dir: 1, an: 0 }, hp: 4, inv: 0, ko: 0, golpe: 0, em: 0 }); avisar('E de cerca: golpear. Dormida recibe el doble', 4); },
+  revive() { this.hp = 2; }, empuja(v) { this.em = v; if (this.f2) this.f2.em = v; },
+  dano() { if (this.inv > 0 || this.fin || this.ko > 0) return; this.limpio = false; this.hp--; this.inv = 1.3; shake = .3; sfx.golpe(); if (this.hp <= 0) { if (cae(10)) return; this.fin = true; decir([['reina', 'Cinco minutitos más… fuera de aquí.'], ['bruk', '(Conservo la llave. Puedo volver a intentarlo hoy.)']], () => regresar(150, () => Rio.caer())); } },
+  poner(s) { this.st = s; this.bl = Math.random() * 2 | 0; this.t = DURA[s]; this.e = 0; this.c = .75; this.sd = 0; this.qx = REINA_CASA; this.qy = 0; this.dio = false; },
   sig() { // dos o tres ataques al azar, sin repetir el último, y después una siesta
     if (++this.n > (this.fase > 1 ? 3 : 2)) { this.n = 0; this.poner('siesta'); return; }
     const s = pick(ATAQUES[this.fase - 1].filter(a => a !== this.ult)); this.ult = s; this.poner(s);
@@ -46,15 +47,15 @@ const ReinaFuerza = {
     if (Math.abs(d) > 108 || this.qy > 20 || this.st === 'ruge') { sfx.tch(); return; }
     p.dir = Math.sign(d) || 1; const n = [1, 1.4, 1.8, 2.4][G.mej.filo] * (this.st === 'siesta' ? 2 : 1); this.v -= n; sfx.pop(); shake = .08; chispas(this.qx - Math.sign(d) * 54, 140, 8, ['#fff', '#ffb0cc', '#ffe070'], 90); if (this.v <= 0) return this.gana();
     const f = this.v < this.max * .33 ? 3 : this.v < this.max * .66 ? 2 : 1;
-    if (f > this.fase) { this.fase = f; this.b = []; this.n = 0; this.poner('ruge'); this.em = -420; shake = .5; tone(80, 0, .9, 'sawtooth', .4, 45); avisar(f === 2 ? 'Fase 2: ya no tiene sueño.' : 'Fase 3: ahora está de MUY mal humor.', 3); return; }
-    if (this.st === 'siesta') { this.sd += n; if (this.sd >= this.max * .12) { this.em = -380; shake = .2; tone(110, 0, .3, 'sawtooth', .3, 60); flota('¡Me despertaste!', 250, 80, '#ffb0cc'); this.sig(); } }
+    if (f > this.fase) { this.fase = f; this.b = []; this.n = 0; this.poner('ruge'); this.empuja(-420); shake = .5; tone(80, 0, .9, 'sawtooth', .4, 45); avisar(f === 2 ? 'Fase 2: ya no tiene sueño.' : 'Fase 3: ahora está de MUY mal humor.', 3); return; }
+    if (this.st === 'siesta') { this.sd += n; if (this.sd >= this.max * .12) { this.empuja(-380); shake = .2; tone(110, 0, .3, 'sawtooth', .3, 60); flota('¡Me despertaste!', 250, 80, '#ffb0cc'); this.sig(); } }
   },
   atacar(dt) {
-    const p = this.p, F = 1 + (this.fase - 1) * .14, listo = this.c <= 0 && this.t > .8, s = this.st;
+    const p = blanco(this), F = 1 + (this.fase - 1) * .14, listo = this.c <= 0 && this.t > .8, s = this.st;
     const ola = (x, v) => { this.b.push({ k: 'o', x, y: 172, vx: v * F, vy: 0 }); sfx.plaf(); };
     if (s === 'salto') { // sube, la sombra te sigue, cae y manda olas a los dos lados
       const e = this.e; if (e < .6) this.qy = e < .25 ? 0 : (e - .25) * 700; else if (e < 2.1) { this.qy = 260; if (e < 1.75) this.qx += (clamp(p.x, 40, 240) - this.qx) * Math.min(1, dt * 5); } else if (e < 2.3) this.qy = Math.max(0, 260 - (e - 2.1) * 1300);
-      else if (e < 3.3) { this.qy = 0; if (!this.dio) { this.dio = true; shake = .45; sfx.golpe(); chispas(this.qx, 178, 26, ['#fff', '#68b0a0', '#ffb0cc'], 130); if (Math.abs(p.x - this.qx) < 46 && p.y > 110) this.dano(); ola(this.qx - 40, -130); ola(this.qx + 40, 130); } }
+      else if (e < 3.3) { this.qy = 0; if (!this.dio) { this.dio = true; shake = .45; sfx.golpe(); chispas(this.qx, 178, 26, ['#fff', '#68b0a0', '#ffb0cc'], 130); cada(() => { if (Math.abs(this.p.x - this.qx) < 46 && this.p.y > 110) this.dano(); }); ola(this.qx - 40, -130); ola(this.qx + 40, 130); } }
       else { const k = clamp((e - 3.3) / .6, 0, 1); if (this.x0 === undefined) this.x0 = this.qx; this.qx = this.x0 + (REINA_CASA - this.x0) * k; this.qy = Math.sin(k * Math.PI) * 70; } if (e < 3.3) this.x0 = undefined; return;
     }
     if (!listo) return;
@@ -66,17 +67,28 @@ const ReinaFuerza = {
     if (s === 'luna') { const xs = [p.x]; while (xs.length < this.fase + 1) { const x = rnd(18, 246); if (xs.every(q => Math.abs(q - x) > 44)) xs.push(x); } xs.forEach(x => this.b.push({ k: 'r', x, y: 0, vx: 0, vy: 0, t: 1.05 })); this.c = 1.25; tone(880, 0, .3, 'sine', .15, 1300); }
     if (s === 'muro') { const h = clamp(Math.round((p.x - 16) / 26) + pick([-3, -2, 2, 3]), 0, 8); for (let i = 0; i < 10; i++) if (i !== h && i !== h + 1) this.b.push({ k: 'a', x: 16 + i * 26, y: -12, vx: 0, vy: 98 }); this.c = 1.75; }
   },
-  upd(dt) {
-    if (this.fin) return; const p = this.p; this.inv -= dt; this.golpe -= dt; this.t -= dt; this.e += dt; this.c -= dt; this.em *= 1 - Math.min(1, dt * 6); const ax = (K.right ? 1 : 0) - (K.left ? 1 : 0); if (ax) p.dir = ax;
-    const dv = dash(p); if (dv) this.inv = Math.max(this.inv, .1); p.x = clamp(p.x + (ax * (G.correr ? 140 : 105) + dv + this.em) * dt, 14, 250); p.an += ax ? dt * (G.correr ? 15 : 9) : 0; p.vy += 620 * dt; if (p.y >= 180 && (J.jump || J.up)) { p.vy = -235; sfx.salto(); } p.y = Math.min(180, p.y + p.vy * dt); if (p.y >= 180) p.vy = 0;
-    if (J.act && this.golpe <= 0) { this.pegar(); if (this.fin) return; }
-    this.atacar(dt); if (this.t <= 0) this.sig();
+  upd(dt) { if (this.fin) return; this.mundo(dt); if (!this.fin) this.jugador(dt); },
+  mundo(dt) { // la Reina y lo que lanza
+    this.b = this.b.filter(b => !b.m); this.t -= dt; this.e += dt; this.c -= dt; this.atacar(dt); if (this.fin) return; if (this.t <= 0) this.sig(); const p = blanco(this);
     for (const b of this.b) {
-      if (b.k === 'r') { b.t -= dt; if (b.t < .25 && !b.s) { b.s = 1; tone(1400, 0, .2, 'square', .1, 500); } if (b.t < .22 && Math.abs(b.x - p.x) < 15) this.dano(); if (b.t <= 0) b.m = 1; continue; }
+      if (b.k === 'r') { b.t -= dt; if (b.t < .25 && !b.s) { b.s = 1; tone(1400, 0, .2, 'square', .1, 500); } if (b.t <= 0) b.m = 1; continue; }
       if (b.k === 's') { const dx = p.x - b.x, dy = p.y - 16 - b.y, d = Math.hypot(dx, dy) || 1; b.vx += (dx / d * b.v - b.vx) * dt * 2; b.vy += (dy / d * b.v - b.vy) * dt * 2; if ((b.life -= dt) <= 0) b.m = 1; }
       if (b.k === 'l') { b.vy += 420 * dt; if (b.y > 171 && b.vy > 0) { b.y = 171; b.vy = -232; tone(420, 0, .07, 'sine', .25, 260); } }
-      b.x += b.vx * dt; b.y += b.vy * dt; if (!b.m && Math.abs(b.x - p.x) < 13 && b.y + 7 > p.y - 29 && b.y - 7 < p.y - 2) { b.m = 1; this.dano(); } if (b.y > 184 || b.x < -20 || b.x > 400) b.m = 1;
-    } this.b = this.b.filter(b => !b.m);
+      b.x += b.vx * dt; b.y += b.vy * dt; if (b.y > 184 || b.x < -20 || b.x > 400) b.m = 1;
+    }
+  },
+  jugador(dt) {
+    const p = this.p; this.inv -= dt; this.golpe -= dt; this.em *= 1 - Math.min(1, dt * 6); const ax = (K.right ? 1 : 0) - (K.left ? 1 : 0); if (ax) p.dir = ax;
+    const dv = dash(p); if (dv) this.inv = Math.max(this.inv, .1); p.x = clamp(p.x + (ax * (G.correr ? 140 : 105) + dv + this.em) * dt, 14, 250); p.an += ax ? dt * (G.correr ? 15 : 9) : 0; p.vy += 620 * dt; if (p.y >= 180 && (J.jump || J.up)) { p.vy = -235; sfx.salto(); } p.y = Math.min(180, p.y + p.vy * dt); if (p.y >= 180) p.vy = 0; p.mov = ax;
+    if (J.act && this.golpe <= 0) { this.pegar(); if (this.fin) return; }
+    for (const b of this.b) {
+      if (b.m) continue; if (b.k === 'r') { if (b.t < .22 && Math.abs(b.x - p.x) < 15) this.dano(); continue; }
+      if (Math.abs(b.x - p.x) < 13 && b.y + 7 > p.y - 29 && b.y - 7 < p.y - 2) { b.m = 1; this.dano(); }
+    }
+  },
+  dibPJ() {
+    const p = this.p; if (this.ko > 0) return burbuja(p, this.ko); marca(p, p.y - 50); if (this.inv > .12 && clock * 14 % 2 < 1) return;
+    D(human(BRUK, p.y < 180 ? 4 : p.mov ? cuadro(p.an) : 0, this.inv > .12 ? 'mal' : ''), p.x, p.y + 2, p.dir < 0); const a = this.golpe > .2; g.save(); g.translate(Math.round(p.x + p.dir * 8), Math.round(p.y - 9)); g.scale(p.dir, 1); g.rotate(a ? .5 : -.7); g.drawImage(arma(G.mej.filo), 0, -6); g.restore();
   },
   gana() {
     this.fin = true; this.b = []; this.qx = REINA_CASA; this.qy = 0; sfx.bien(); chispas(300, 110, 40, ['#ffb0cc', '#fff', '#ffe070'], 140); const l = this.limpio;
@@ -95,8 +107,8 @@ const ReinaFuerza = {
       else if (b.k === 's') { D(mk('burb', 26, 26, p => { p.e(13, 13, 11, 11, ['#3c7ca0', '#68b8d0', '#c8f8ff']); p.e(13, 14, 8, 8, '#2c5880'); p.r(8, 6, 4, 2, '#fff'); }, '#d8ffff'), b.x, b.y + 12); T('Z', b.x, b.y - 3, '#fff', .5); }
       else if (b.k === 'z') T('Z', b.x, b.y - 8, '#a8f0f0', .5, INK, 2);
     }
-    const p = this.p; if (!(this.inv > .12 && clock * 14 % 2 < 1)) { D(human(BRUK, p.y < 180 ? 4 : (K.left || K.right) ? cuadro(p.an) : 0, this.inv > .12 ? 'mal' : ''), p.x, p.y + 2, p.dir < 0); const a = this.golpe > .2; g.save(); g.translate(Math.round(p.x + p.dir * 8), Math.round(p.y - 9)); g.scale(p.dir, 1); g.rotate(a ? .5 : -.7); g.drawImage(arma(G.mej.filo), 0, -6); g.restore(); }
-    fx(); vidaHud(this.hp / 4, 10, 12); if (this.limpio) T('Sin un rasguño', 10, 42, '#80f080', 0, INK); dashHud(10, 28); T('Reina Modorra | Fase ' + this.fase, W - 10, 8, '#fff', 1, INK); R(W - 171, 20, 162, 8, INK); R(W - 170, 21, 160 * clamp(this.v / this.max, 0, 1), 6, ['#ff88b0', '#d868e0', '#ff4858'][this.fase - 1]); for (const q of [.33, .66]) R(W - 170 + 160 * q, 20, 1, 8, '#fff');
+    cada(() => this.dibPJ());
+    fx(); vidas(this); if (this.limpio) T('Sin un rasguño', 10, DOS ? 58 : 42, '#80f080', 0, INK); T('Reina Modorra | Fase ' + this.fase, W - 10, 8, '#fff', 1, INK); R(W - 171, 20, 162, 8, INK); R(W - 170, 21, 160 * clamp(this.v / this.max, 0, 1), 6, ['#ff88b0', '#d868e0', '#ff4858'][this.fase - 1]); for (const q of [.33, .66]) R(W - 170 + 160 * q, 20, 1, 8, '#fff');
   }
 };
 
@@ -113,17 +125,18 @@ const ReinaRitmo = {
   pausable: true,
   init() { AU.mode = null; this.t = -3; this.med = 50; this.fin = false; this.b = -99; this.combo = 0; this.can = 0; this.yo = 0; this.txt = ''; this.tt = 0; this.dir = null; this.notas = []; FRASES.forEach((f, i) => { for (const lado of [0, 1]) for (const [b, d] of f) this.notas.push({ t: (i * 16 + lado * 8 + b) * COMPAS, d: DIRS[d], yo: !!lado }); }); this.dura = (FRASES.length * 16 + 1) * COMPAS; avisar('Escucha a la Reina y repite con las flechas', 4); },
   turno() { return this.t >= 0 && (this.t / COMPAS % 16) >= 7.6 && (this.t / COMPAS % 16) < 15.7; },
+  quien() { return DOS ? Math.max(0, Math.floor(this.t / COMPAS / 16)) % 2 : 0; }, // de a dos, cada frase le toca a uno
   di(s, c) { this.txt = s; this.tc = c; this.tt = .5; },
   upd(dt) {
     if (this.fin) return; this.t += dt; this.can -= dt; this.yo -= dt; this.tt -= dt; const m = Math.floor(this.t / COMPAS * 2);
     if (m !== this.b) { this.b = m; if (m % 2 === 0) { tone(120, 0, .12, 'sine', .55, 45); if (m >= 0) tone(mid([38, 41, 36, 33][(m >> 3) % 4 & 3] + (m % 4 ? 7 : 0)), 0, .22, 'triangle', .4); if (m < 0) tone(660, 0, .06, 'square', .15); } else noise(0, .03, .07, 7000); if ((m & 3) === 2) noise(0, .08, .14, 1800); }
     for (const n of this.notas) {
       if (n.h) continue; if (!n.yo && this.t >= n.t) { n.h = 1; this.can = .3; this.dir = n.d; tone(mid(NOTA[n.d]), 0, .28, 'triangle', .4); tone(mid(NOTA[n.d] + 12), 0, .2, 'sine', .15); }
-      if (n.yo && this.t > n.t + .17) { n.h = 2; this.med -= 7; this.combo = 0; this.di('Se te pasó', '#ff9080'); }
+      if (n.yo && this.t > n.t + .17 + (DOS && Math.floor(n.t / COMPAS / 16) % 2 ? Red.lag : 0)) { n.h = 2; this.med -= 7; this.combo = 0; this.di('Se te pasó', '#ff9080'); }
     }
-    for (const d of DIRS) if (J[d]) {
-      const n = this.notas.filter(n => n.yo && !n.h && n.d === d && Math.abs(n.t - this.t) < .17).sort((a, b) => Math.abs(a.t - this.t) - Math.abs(b.t - this.t))[0];
-      if (n) { n.h = 1; const e = Math.abs(n.t - this.t), per = e < .075; this.med += per ? 4 : 2; this.combo++; this.yo = .25; this.dir = d; this.di(per ? '¡Divino!' : 'Bonito', per ? '#80f080' : '#ffe070'); tone(mid(NOTA[d] + 12), 0, .22, 'square', .16); chispas(226, 112, 6, ['#ffb0cc', '#fff'], 60); }
+    const ret = DOS && this.quien() ? Red.lag : 0, JJ = DOS ? JS[this.quien()] : J; for (const d of DIRS) if (JJ[d]) {
+      const n = this.notas.filter(n => n.yo && !n.h && n.d === d && Math.abs(n.t + ret - this.t) < .17).sort((a, b) => Math.abs(a.t + ret - this.t) - Math.abs(b.t + ret - this.t))[0];
+      if (n) { n.h = 1; const e = Math.abs(n.t + ret - this.t), per = e < .075; this.med += per ? 4 : 2; this.combo++; this.yo = .25; this.dir = d; this.di(per ? '¡Divino!' : 'Bonito', per ? '#80f080' : '#ffe070'); tone(mid(NOTA[d] + 12), 0, .22, 'square', .16); chispas(226, 112, 6, ['#ffb0cc', '#fff'], 60); }
       else if (this.turno()) { this.med -= 4; this.combo = 0; this.di('Desafinado', '#ff7060'); tone(150, 0, .12, 'sawtooth', .15); }
     }
     this.med = clamp(this.med, 0, 100);
@@ -131,14 +144,15 @@ const ReinaRitmo = {
     else if (this.t > this.dura) { this.fin = true; if (this.med >= 50) { sfx.bien(); decir([['reina', 'Hacía cien años que nadie me cantaba para dormir.'], ['reina', 'Tienes mi bendición. Mis Modorros no volverán a enojarse contigo.'], ['brasa', 'Y sin levantar un cuchillo. Me estás ablandando.']], premioPaz); } else decir([['reina', 'Casi. Se me cerró un ojo. Uno solo.'], ['bruk', '(Conservo la llave. Puedo volver a intentarlo hoy.)']], () => regresar(150)); }
   },
   draw() {
-    salon(); D(reina(this.can > 0 ? 'canta' : 'duerme'), 72, 192 + (this.can > 0 ? -3 : Math.sin(clock * 2)), true); D(human(BRUK, this.yo > 0 ? 1 : 0, this.yo > 0 ? 'feliz' : ''), 350, 186 - (this.yo > 0 ? 4 : 0), true, 1.5);
+    salon(); D(reina(this.can > 0 ? 'canta' : 'duerme'), 72, 192 + (this.can > 0 ? -3 : Math.sin(clock * 2)), true); D(human(this.quien() ? BRUK2 : BRUK, this.yo > 0 ? 1 : 0, this.yo > 0 ? 'feliz' : ''), 350, 186 - (this.yo > 0 ? 4 : 0), true, 1.5);
     const cx = 226, cy = 112, AR = { up: '↑', left: '←', down: '↓', right: '→' }, V = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }, CO = { left: ['#a04870', '#ff88b0', '#fff'], right: ['#a07820', '#f8c840', '#fff8c0'], up: ['#286c88', '#58c0d8', '#e0ffff'], down: ['#38703c', '#70c060', '#e0ffc0'] };
     // Nenúfar central: las flores llegan flotando desde cuatro lados
     for (let i = 1; i < 4; i++) { g.strokeStyle = 'rgba(160,240,232,.16)'; g.lineWidth = 1; g.beginPath(); g.ellipse(cx, cy, i * 32 + this.t * 10 % 8, (i * 32 + this.t * 10 % 8) * .8, 0, 0, 7); g.stroke(); }
     D(mk('nenufar', 74, 60, p => { p.e(37, 30, 35, 28, ['#286c50', '#40986c', '#80d090']); p.t([[37, 30], [74, 20], [74, 38]], '#1c5048'); for (let i = 0; i < 8; i++) p.l(37, 30, 37 + Math.cos(i * .785) * 30, 30 + Math.sin(i * .785) * 23, '#2c7c58'); }), cx, cy + 30);
     for (const d of DIRS) { const [a, b] = V[d]; T(AR[d], cx + a * 22, cy + b * 17 - 3, (this.can > 0 || this.yo > 0) && this.dir === d ? '#fff' : '#a8e8b0', .5, INK); }
     for (const n of this.notas) { const q = n.t - this.t; if (n.h || q > 1.5 || q < -.2) continue; const [a, b] = V[n.d], r = 22 + Math.max(-4, q * 62), y = b ? 17 + Math.max(-4, q * 50) : 0, X = cx + a * r, Y = cy + b * y; D(mk('flor' + n.d + n.yo, 22, 22, p => { for (let i = 0; i < 6; i++) p.e(11 + Math.cos(i * 1.047) * 5.5, 11 + Math.sin(i * 1.047) * 5.5, 4, 4, n.yo ? CO[n.d] : ['#585878', '#8c8cb0', '#c8c8e0']); p.e(11, 11, 4.5, 4.5, INK); }), X, Y + 11); T(AR[n.d], X, Y - 3, '#fff', .5); }
-    if (this.tt > 0) T(this.txt, cx, 184, this.tc, .5, INK); T(this.turno() ? '¡Tu turno!' : 'Canta la Reina', cx, 199, this.turno() ? '#ffe070' : '#c8c8e0', .5, INK); if (this.combo > 2) T('×' + this.combo, 350, 104, '#ffe070', .5, INK, 2);
+    if (this.tt > 0) T(this.txt, cx, 184, this.tc, .5, INK); T(this.turno() ? DOS ? '¡Turno de ' + (this.quien() ? BRUK2 : BRUK).nombre + '!' : '¡Tu turno!'
+ : 'Canta la Reina', cx, 199, this.turno() ? '#ffe070' : '#c8c8e0', .5, INK); if (this.combo > 2) T('×' + this.combo, 350, 104, '#ffe070', .5, INK, 2);
     fx(); T('Sueño de la Reina', 12, 6, '#fff', 0, INK); R(10, 17, 124, 9, INK); R(12, 19, 120 * this.med / 100, 5, this.med >= 50 ? '#80e080' : '#ff88b0'); R(71, 15, 2, 13, '#ffe070');
   }
 };

@@ -1,7 +1,7 @@
 // La Última Cola: motor de pixel art, fuente bitmap, sprites originales y audio.
 // Todo se dibuja por código sobre un lienzo de 384x216.
 const W = 384, H = 216, INK = '#1b1230';
-const cv = document.getElementById('c'), g = cv.getContext('2d');
+const cv = document.getElementById('c'); let g = cv.getContext('2d'); // g cambia mientras se dibuja la vista del invitado
 g.imageSmoothingEnabled = false;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -107,7 +107,7 @@ function panel(x, y, w, h, bg = '#2b1d45', br = '#f0b860') { R(x - 1, y + 1, w +
 
 // ---------- Humanos ----------
 const SK = { a: ['#c07a50', '#e8a878', '#ffd0a0'], b: ['#6e4030', '#96603f', '#bd8258'], c: ['#d09078', '#f4c4a4', '#ffe4cc'], d: ['#48281e', '#6c4030', '#945c40'], e: ['#a86038', '#cc8850', '#ecb478'], f: ['#3c6c74', '#60a09c', '#a0d4c4'] };
-const BRUK = { skin: 'a', hair: '#5a3020', top: ['#2c5a50', '#3f8670', '#6cc09a'], bot: '#33406e', hat: 'paja' };
+let BRUK = { skin: 'a', hair: '#5a3020', top: ['#2c5a50', '#3f8670', '#6cc09a'], bot: '#33406e', hat: 'paja' };
 function human(o, f = 0, mood = '') {
   return mk('hu' + JSON.stringify(o) + f + mood, 36, 48, p => {
     p.x.translate(4, 10); // margen para pelo y sombrero
@@ -391,7 +391,8 @@ const ingr = k => mk('in' + k, 16, 14, p => {
 
 // ---------- Audio: todo sintetizado, melodías propias ----------
 const AU = { c: null, on: true, mode: null, step: 0, next: 0, fast: 1 };
-function auInit() { if (AU.c) { if (AU.c.state === 'suspended') AU.c.resume(); return; } try { AU.c = new (window.AudioContext || window.webkitAudioContext)(); AU.m = AU.c.createGain(); AU.m.gain.value = .22; AU.m.connect(AU.c.destination); } catch (e) { AU.on = false; } }
+function silencio() { AU.mudo = !AU.mudo; if (AU.s) AU.s.gain.value = AU.mudo ? 0 : 1; if (Red.aud) Red.aud.muted = AU.mudo; } // cada uno apaga solo su parlante
+function auInit() { if (AU.c) { if (AU.c.state === 'suspended') AU.c.resume(); return; } try { AU.c = new (window.AudioContext || window.webkitAudioContext)(); AU.m = AU.c.createGain(); AU.m.gain.value = .22; AU.s = AU.c.createGain(); AU.s.gain.value = AU.mudo ? 0 : 1; AU.m.connect(AU.s); AU.s.connect(AU.c.destination); } catch (e) { AU.on = false; } }
 function tone(f, at, d, type = 'square', v = .3, to = 0) {
   if (!AU.c || !AU.on) return; const o = AU.c.createOscillator(), a = AU.c.createGain(), t = AU.c.currentTime + at;
   o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);

@@ -13,22 +13,28 @@ const OPC = {
   hat: ['Sombrero', ['Paja', 'Gorra', 'Rodete', 'Nada'], ['paja', 'gorra', 'mono', '']]
 };
 const LOOK0 = { gen: 0, skin: 0, pel: 0, hair: 0, ojos: 0, cara: 0, top: 0, bot: 0, hat: 0 };
-function vestir(l) {
+function vestir(l, o = BRUK) {
   l = Object.assign({}, LOOK0, l); for (const k in OPC) l[k] = clamp(l[k] | 0, 0, OPC[k][1].length - 1); const v = k => OPC[k][2][l[k]];
-  Object.assign(BRUK, { nombre: 'Bruk', gen: 'mfn'[l.gen], skin: v('skin'), hair: v('hair'), ojos: v('ojos'), cara: l.cara, gl: l.cara === 3, top: v('top'), bot: v('bot'), hat: v('hat'), hc: v('top'), long: l.pel === 1, rulos: l.pel === 2, rapado: l.pel === 3 }); return l;
+  Object.assign(o, { nombre: o === BRUK2 ? 'Lumo' : 'Bruk', gen: 'mfn'[l.gen], skin: v('skin'), hair: v('hair'), ojos: v('ojos'), cara: l.cara, gl: l.cara === 3, top: v('top'), bot: v('bot'), hat: v('hat'), hc: v('top'), long: l.pel === 1, rulos: l.pel === 2, rapado: l.pel === 3 }); return l;
 }
 const Editor = {
-  init() { AU.mode = 'noche'; this.i = 0; this.l = vestir(G.look || LOOK0); },
-  upd() {
-    const ks = Object.keys(OPC), n = ks.length + 2; if (J.up || J.down) { this.i = (this.i + (J.down ? 1 : n - 1)) % n; sfx.mov(); }
+  seg: false, // editando al segundo jugador
+  init() { AU.mode = 'noche'; this.i = 0; this.bot = 0; this.l = como(this.seg ? 1 : 0, () => vestir(this.seg ? G.look2 || LOOK2 : G.look || LOOK0)); },
+  listo() { G[this.seg ? 'look2' : 'look'] = this.l; if (this.seg) { Red.look = this.l; Red.env({ look: this.l }); } guardar(); sfx.bien(); if (DOS && !this.seg && !G.look2) { this.seg = true; ir(Editor); } else ir(Rio); },
+  upd() { como(this.seg ? 1 : 0, () => this.elige()); }, // cada uno arma su propio personaje
+  elige() {
+    const ks = Object.keys(OPC), n = ks.length, fila = Math.min(this.i, n); // los dos botones comparten la última fila: entre ellos, izquierda y derecha
+    if (J.up || J.down) { const f = (fila + (J.down ? 1 : n)) % (n + 1); this.i = f === n ? n + this.bot : f; sfx.mov(); return; }
+    if (fila === n && (J.left || J.right)) { this.bot = 1 - this.bot; this.i = n + this.bot; sfx.mov(); return; }
     const k = ks[this.i], d = J.right || (J.act && k) ? 1 : J.left ? -1 : 0; if (k && d) { const m = OPC[k][1].length; this.l[k] = (this.l[k] + d + m) % m; this.l = vestir(this.l); sfx.ok(); }
     else if (J.act && this.i === ks.length) { for (const q in OPC) this.l[q] = Math.random() * OPC[q][1].length | 0; this.l = vestir(this.l); sfx.pop(); }
-    else if (J.act && this.i === ks.length + 1) { G.look = this.l; guardar(); sfx.bien(); ir(Rio); }
+    else if (J.act && this.i === ks.length + 1) this.listo();
   },
-  draw() {
-    fondoLocal(); R(0, 0, W, H, 'rgba(18,12,34,.72)'); T('Tu personaje', 20, 12, '#ffe070', 0, INK, 2); panel(16, 34, 132, 168, '#3c6c80'); R(18, 160, 128, 40, '#5cac48'); R(18, 160, 128, 3, '#9ad850'); D(human(BRUK, clock * 5 % 4 | 0), 58, 192, false, 2.5); g.drawImage(face('bruk', clock * 2 % 4 < .5 ? 1 : 0), 72, 28); D(swimmer(clock * 4 % 2 | 0), 116, 180);
+  draw() { const act2 = act; como(this.seg ? 1 : 0, () => this.pinta(act2)); },
+  pinta(act2) {
+    fondoLocal(); R(0, 0, W, H, 'rgba(18,12,34,.72)'); T(DOS ? this.seg ? 'Invitado' : 'Anfitrión' : 'Tu personaje', 20, 12, this.seg ? '#80d8ff' : '#ffe070', 0, INK, 2); if (DOS && act2 !== +this.seg) T('Elige la otra persona', 364, 18, '#c8b0e0', 1, INK); panel(16, 34, 132, 168, '#3c6c80'); R(18, 160, 128, 40, '#5cac48'); R(18, 160, 128, 3, '#9ad850'); D(human(BRUK, clock * 5 % 4 | 0), 58, 192, false, 2.5); g.drawImage(face('bruk', clock * 2 % 4 < .5 ? 1 : 0), 72, 28); D(swimmer(clock * 4 % 2 | 0), 116, 180);
     panel(158, 34, 210, 168); Object.keys(OPC).forEach((k, i) => { const y = 40 + i * 14, on = this.i === i; if (on) R(162, y - 2, 202, 13, '#5c3c80'); T(OPC[k][0], 168, y + 1, on ? '#ffe070' : '#c8b0e0'); T((on ? '← ' : '') + OPC[k][1][this.l[k]] + (on ? ' →' : ''), 358, y + 1, '#fff', 1); });
-    ['Al azar', 'Empezar'].forEach((s, i) => { const on = this.i === 9 + i; R(170 + i * 98, 178, 88, 16, on ? '#c83c40' : '#4a3468'); T(s, 214 + i * 98, 183, '#fff', .5); });
+    ['Al azar', DOS && !this.seg && !G.look2 ? 'Siguiente' : 'Empezar'].forEach((s, i) => { const on = this.i === 9 + i; R(170 + i * 98, 178, 88, 16, on ? '#c83c40' : '#4a3468'); T(s, 214 + i * 98, 183, '#fff', .5); });
   }
 };
 
@@ -45,16 +51,20 @@ const leer = i => { try { let t = localStorage.getItem(RK(i)); if (!t && i === 0
 const elegir = document.createElement('input'); elegir.type = 'file'; elegir.accept = '.json,application/json';
 elegir.onchange = async () => { const f = elegir.files[0]; elegir.value = ''; if (!f) return; let s = null; try { s = normal(JSON.parse(await f.text())); } catch (e) { } if (!s) { avisar('Ese archivo no es una partida válida.'); return; } G = s; ranura = Ranuras.i; avisar(guardar() ? 'Partida importada.' : 'Este navegador no deja guardar.'); Ranuras.init(true); };
 function exportar(s, i) { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: 'application/json' })); a.href = u; a.download = 'ultima-cola-partida-' + (i + 1) + '-dia-' + s.dia + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); avisar('Archivo de guardado descargado.'); }
+const entrar = () => Modo.online ? ir(Sala) : empezar(false);
+function empezar(dos) { // empieza la partida cargada en G, solo o con invitado
+  DOS = dos; soltar(); limpiar(); if (dos) { G.look2 = Red.look; vestir(G.look2 || LOOK2, BRUK2); } if (G.look) vestir(G.look); Editor.seg = !!(dos && G.look && !G.look2); ir(G.look && !Editor.seg ? Rio : Editor);
+}
 const Ranuras = {
   init(m) { this.s = [0, 1, 2].map(leer); if (m !== true) this.i = 0; this.m = -1; this.borra = false; },
   ops() { return this.s[this.i] ? ['Jugar', ...(SUELTO ? ['Exportar'] : []), this.borra ? '¿Seguro? Borrar' : 'Borrar', 'Volver'] : ['Partida nueva', 'Importar archivo', 'Volver']; },
   upd() {
-    if (this.m < 0) { if (J.left || J.up) { this.i = (this.i + 2) % 3; sfx.mov(); } if (J.right || J.down) { this.i = (this.i + 1) % 3; sfx.mov(); } if (J.act) { this.m = 0; this.borra = false; sfx.ok(); } if (J.pausa) ir(Titulo); return; }
+    if (this.m < 0) { if (J.left || J.up) { this.i = (this.i + 2) % 3; sfx.mov(); } if (J.right || J.down) { this.i = (this.i + 1) % 3; sfx.mov(); } if (J.act) { this.m = 0; this.borra = false; sfx.ok(); } if (J.pausa) ir(Modo); return; }
     const o = this.ops(); if (J.up || J.down) { this.m = (this.m + (J.down ? 1 : o.length - 1)) % o.length; this.borra = false; sfx.mov(); } if (J.pausa) { this.m = -1; return; } if (!J.act) return;
-    const a = o[this.m]; ranura = this.i; sfx.ok(); if (a === 'Jugar') { G = this.s[this.i]; if (G.look) { vestir(G.look); ir(Rio); } else ir(Editor); } else if (a === 'Partida nueva') { G = nuevo(); ir(Editor); } else if (a === 'Exportar') exportar(this.s[this.i], this.i); else if (a === 'Importar archivo') { for (const k in K) K[k] = false; elegir.click(); } else if (a === 'Borrar') this.borra = true; else if (a === '¿Seguro? Borrar') { try { localStorage.removeItem(RK(this.i)); if (this.i === 0) localStorage.removeItem('ultima-cola-1'); } catch (e) { } this.init(true); avisar('Partida borrada.'); } else this.m = -1;
+    const a = o[this.m]; ranura = this.i; sfx.ok(); if (a === 'Jugar') { G = this.s[this.i]; entrar(); } else if (a === 'Partida nueva') { G = nuevo(); entrar(); } else if (a === 'Exportar') exportar(this.s[this.i], this.i); else if (a === 'Importar archivo') { soltar(); elegir.click(); } else if (a === 'Borrar') this.borra = true; else if (a === '¿Seguro? Borrar') { try { localStorage.removeItem(RK(this.i)); if (this.i === 0) localStorage.removeItem('ultima-cola-1'); } catch (e) { } this.init(true); avisar('Partida borrada.'); } else this.m = -1;
   },
   draw() {
-    Titulo.fondo(); R(0, 0, W, H, 'rgba(18,12,34,.6)'); T('Partidas guardadas', W / 2, 16, '#ffe070', .5, INK, 2);
+    Titulo.fondo(); R(0, 0, W, H, 'rgba(18,12,34,.6)'); T(Modo.online ? 'Partida para la sala' : 'Partidas guardadas', W / 2, 16, '#ffe070', .5, INK, 2);
     this.s.forEach((s, i) => { const x = 16 + i * 120, on = this.i === i; panel(x, 44, 112, 142, on ? '#4a3070' : '#2b1d45', on ? '#ffe070' : '#7c5c90'); T('Ranura ' + (i + 1), x + 56, 51, on ? '#ffe070' : '#c8b0e0', .5); if (on && this.m >= 0) { this.ops().forEach((t, j) => { if (this.m === j) R(x + 6, 74 + j * 20, 100, 16, '#c83c40'); T(t, x + 56, 79 + j * 20, '#fff', .5); }); return; } if (!s) { T('Vacía', x + 56, 104, '#8870a0', .5); return; } T('Día ' + s.dia, x + 56, 70, '#fff', .5, null, 2); T(plata(s.din) + ' perlas', x + 56, 92, '#ffd070', .5); T('Deuda ' + plata(s.deuda), x + 56, 104, '#c8b0e0', .5); g.drawImage(arma(s.mej.filo), x + 39, 118); if (s.mascota) D(bicho(s.mascota), x + 56, 180, false, .8); });
     T('Se guarda solo al final de cada día', W / 2, 200, '#e8d8f0', .5, INK);
   }
@@ -96,7 +106,7 @@ const Cierre = {
 // ---------- Título ----------
 const Titulo = {
   init() { hacerTerreno(); AU.mode = 'noche'; const s = leer(0); vestir(s?.look); },
-  upd() { if (J.act || J.jump) { sfx.bien(); ir(Ranuras); } },
+  upd() { if (J.act || J.jump) { sfx.bien(); ir(Modo); } },
   fondo() {
     g.drawImage(cielo(2), 0, 0); D(mk('solT', 90, 90, p => { p.e(45, 45, 43, 43, '#ffc868'); p.e(45, 45, 37, 37, '#ffe8a0'); }, null), 192, 132); g.drawImage(monte(1, '#6c4880', '#985c90', 44, 2), -(clock * 4 % 512), 42); g.drawImage(monte(1, '#6c4880', '#985c90', 44, 2), 512 - (clock * 4 % 512), 42); g.drawImage(monte(3, '#483868', '#68487c', 30, 3), -80, 74);
     g.drawImage(fondo, 0, 40, W, 70, 0, 150, W, 66); for (let x = 0; x < W; x += 4) R(x, 150 + Math.sin(x * .06 + clock * 2) * 1.5, 4, 1, (x >> 2) % 7 < 3 ? '#fff' : '#ffc8a0'); for (let i = 0; i < 12; i++) R(150 + Math.sin(i * 2.1 + clock) * 14, 154 + i * 5, 80 - i * 5, 1, '#ffd890');
@@ -106,6 +116,6 @@ const Titulo = {
   },
   draw() {
     this.fondo(); const y = 26 + Math.sin(clock * 1.5) * 2; T('LA ÚLTIMA', W / 2, y, '#fff4d0', .5, '#7c2048', 3); T('COLA', W / 2, y + 28, '#ffb840', .5, '#7c2048', 5);
-    T('v8', W - 6, 6, '#fff', 1, INK); T('Pulsa E para empezar', W / 2, 172, clock * 2 % 2 < 1.4 ? '#ffe070' : '#fff', .5, INK); T('Flechas y E en los menús | P muestra los controles', W / 2, 203, '#e8d8f0', .5, INK);
+    T('v11', W - 6, 6, '#fff', 1, INK); T('Pulsa E para empezar', W / 2, 172, clock * 2 % 2 < 1.4 ? '#ffe070' : '#fff', .5, INK); T('Flechas y E en los menús | P muestra los controles', W / 2, 203, '#e8d8f0', .5, INK);
   }
 };
