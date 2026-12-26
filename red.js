@@ -60,7 +60,8 @@ const Red = {
   oyeHost(m) { // lo que llega de afuera se acepta solo si es una tecla o un aspecto conocido
     if (m.hola) { this.look = m.look && typeof m.look === 'object' ? limpio(m.look) : null; this.ok = true; this.est = 'listo'; this.env({ dale: 1 }); if (Esc !== Sala) avisar('Se conectó tu invitado. Entra al empezar el próximo día.', 5); }
     else if (typeof m.pong === 'number') { const r = (performance.now() - m.pong) / 1000; if (r >= 0 && r < 5) this.lag += (clamp(r + .08, .08, .45) - this.lag) * .3; }
-    else if (m.suelta) { for (const k in KS[1]) KT[k] = KS[1][k] = false; }
+    else if (Array.isArray(m.r)) { const [t, x, y, b] = m.r.map(Number); if (DOS && [0, 1, 2].includes(t) && x >= 0 && x <= W && y >= 0 && y <= H && colaRaton.length < 200) colaRaton.push([1, t, x, y, b | 0]); }
+    else if (m.suelta) { sueltaRaton(1); for (const k in KS[1]) KT[k] = KS[1][k] = false; }
     else if (TECLAS.has(m.k) && DOS) { if (m.d) press(m.k, 1); else KT[m.k] = KS[1][m.k] = false; }
     else if (typeof m.cod === 'string' && DOS && Object.hasOwn(CODIGOS, m.cod)) CODIGOS[m.cod]();
   },
@@ -102,7 +103,7 @@ const Modo = {
     if (J.up || J.down) { this.i = (this.i + (J.down ? 1 : 2)) % 3; sfx.mov(); } if (J.pausa) ir(Titulo);
     if (J.act && !fadeCb) { sfx.ok(); this.online = this.i === 1; ir(this.i === 2 ? Unirse : Ranuras); }
   },
-  draw() { Titulo.fondo(); R(0, 0, W, H, 'rgba(18,12,34,.55)'); T('¿Cómo quieres jugar?', W / 2, 24, '#ffe070', .5, INK, 2); this.OPS.forEach(([a, b], i) => { const y = 58 + i * 42, on = this.i === i; panel(92, y, 200, 36, on ? '#4a3070' : '#2b1d45', on ? '#ffe070' : '#7c5c90'); T(a, W / 2, y + 8, on ? '#ffe070' : '#fff', .5); T(b, W / 2, y + 21, '#c8b0e0', .5); }); T('Flechas y E para elegir', W / 2, 196, '#e8d8f0', .5, INK); }
+  draw() { Titulo.fondo(); R(0, 0, W, H, 'rgba(18,12,34,.55)'); T('¿Cómo quieres jugar?', W / 2, 24, '#ffe070', .5, INK, 2); this.OPS.forEach(([a, b], i) => { const y = 58 + i * 42, on = this.i === i; zona(92, y, 200, 36, 'act', () => { this.i = i; }); panel(92, y, 200, 36, on ? '#4a3070' : '#2b1d45', on ? '#ffe070' : '#7c5c90'); T(a, W / 2, y + 8, on ? '#ffe070' : '#fff', .5); T(b, W / 2, y + 21, '#c8b0e0', .5); }); T('Con flechas y E, o con el mouse', W / 2, 196, '#e8d8f0', .5, INK); volverZ(); FB.boton(W - 84, 5); }
 };
 const Sala = {
   init() { Red.crear(); this.t = 0; },
@@ -112,13 +113,13 @@ const Sala = {
   },
   draw() {
     Titulo.fondo(); R(0, 0, W, H, 'rgba(18,12,34,.6)'); panel(52, 30, 280, 140); T('Tu sala', W / 2, 40, '#ffe070', .5, null, 2); const e = Red.est;
-    if (e === 'espera' || e === 'listo') { T('Código de invitación', W / 2, 66, '#c8b0e0', .5); T(Red.codigo.split('').join(' '), W / 2, 86, '#fff', .5, INK, 4); T(e === 'listo' ? '¡Entró!' : 'Esperando a la otra persona' + '.'.repeat(this.t * 2 % 4 | 0), W / 2, 126, '#80f080', .5); T('E copiar código', W / 2, 142, '#ffe070', .5); T('Que entre al juego y elija «Unirme con código»', W / 2, 155, '#c8b0e0', .5); }
+    if (e === 'espera' || e === 'listo') { T('Código de invitación', W / 2, 66, '#c8b0e0', .5); T(Red.codigo.split('').join(' '), W / 2, 86, '#fff', .5, INK, 4); T(e === 'listo' ? '¡Entró!' : 'Esperando a la otra persona' + '.'.repeat(this.t * 2 % 4 | 0), W / 2, 126, '#80f080', .5); T('E o clic: copiar código', W / 2, 142, '#ffe070', .5); zona(52, 60, 280, 96); T('Que entre al juego y elija «Unirme con código»', W / 2, 155, '#c8b0e0', .5); }
     else if (e === 'red') { T('No hay conexión con el servidor.', W / 2, 88, '#ff9080', .5); T('Sigo intentando. Prueba en laultimacola.github.io', W / 2, 104, '#c8b0e0', .5); } else T('Abriendo la sala…', W / 2, 96, '#fff', .5);
-    T('Escape: volver', W / 2, 190, '#e8d8f0', .5, INK);
+    volverZ();
   }
 };
 // El código se escribe en un campo de verdad: así funciona pegar, y también el teclado del celular
-const caja = document.createElement('form'); caja.id = 'caja'; caja.hidden = true; caja.innerHTML = '<label for="cod">Código de invitación</label><input id="cod" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12"><p role="status"></p><div><button type="submit">Entrar</button><button type="button">Volver</button></div>';
+const caja = document.createElement('form'); caja.className = 'caja'; caja.hidden = true; caja.innerHTML = '<label for="cod">Código de invitación</label><input id="cod" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12"><p role="status"></p><div><button type="submit">Entrar</button><button type="button">Volver</button></div>';
 document.body.append(caja); const [campo, estado, volverB] = [caja.querySelector('input'), caja.querySelector('p'), caja.querySelector('button[type=button]')];
 const sinRuido = s => s.toUpperCase().split('').filter(c => LETRAS.includes(c)).join('').slice(0, LARGO);
 campo.addEventListener('input', () => { campo.value = sinRuido(campo.value); });

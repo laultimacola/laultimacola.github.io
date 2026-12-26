@@ -47,14 +47,14 @@ function turnos(dt) {
 }
 function quedaSolo() { // el invitado se fue: la partida sigue con uno
   if (!DOS) return; if (Esc.ko > 0) { const p = Esc.p, o = Esc.f2.p; p.x = o.x; p.y = o.y; Esc.ko = 0; Esc.revive(); }
-  DOS = false; for (const E of [Rio, Noche, Jefe, ReinaFuerza]) E.f2 = null; Otro.mg = Otro.bolsa = null; Editor.seg = false; soltar(); if (Esc === Editor) ir(Rio);
+  DOS = false; for (const E of [Rio, Noche, Jefe, ReinaFuerza]) E.f2 = null; Otro.mg = Otro.bolsa = null; Editor.seg = false; soltar(); sueltaRaton(1); if (Esc === Editor) ir(Rio);
 }
 
 // ---------- Pantalla completa ----------
 // Los navegadores solo la permiten después de una tecla o un clic, así que entra con el primero
 let pcListo = false;
 const enPC = () => document.fullscreenElement || document.webkitFullscreenElement;
-const escribe = e => e.target.tagName === 'INPUT';
+const escribe = e => !!(e.target.closest && e.target.closest('form')); // en los cuadros de texto, las teclas son para escribir
 function pantalla(si) {
   try {
     const d = document.documentElement, f = si ? d.requestFullscreen || d.webkitRequestFullscreen : document.exitFullscreen || document.webkitExitFullscreen;

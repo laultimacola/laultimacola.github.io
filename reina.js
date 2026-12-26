@@ -145,6 +145,7 @@ const ReinaRitmo = {
   },
   draw() {
     salon(); D(reina(this.can > 0 ? 'canta' : 'duerme'), 72, 192 + (this.can > 0 ? -3 : Math.sin(clock * 2)), true); D(human(this.quien() ? BRUK2 : BRUK, this.yo > 0 ? 1 : 0, this.yo > 0 ? 'feliz' : ''), 350, 186 - (this.yo > 0 ? 4 : 0), true, 1.5);
+    zona(131, 62, 70, 100, 'left'); zona(251, 62, 70, 100, 'right'); zona(201, 27, 50, 85, 'up'); zona(201, 112, 50, 85, 'down'); // las cuatro direcciones, alrededor del nenúfar
     const cx = 226, cy = 112, AR = { up: '↑', left: '←', down: '↓', right: '→' }, V = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }, CO = { left: ['#a04870', '#ff88b0', '#fff'], right: ['#a07820', '#f8c840', '#fff8c0'], up: ['#286c88', '#58c0d8', '#e0ffff'], down: ['#38703c', '#70c060', '#e0ffc0'] };
     // Nenúfar central: las flores llegan flotando desde cuatro lados
     for (let i = 1; i < 4; i++) { g.strokeStyle = 'rgba(160,240,232,.16)'; g.lineWidth = 1; g.beginPath(); g.ellipse(cx, cy, i * 32 + this.t * 10 % 8, (i * 32 + this.t * 10 % 8) * .8, 0, 0, 7); g.stroke(); }

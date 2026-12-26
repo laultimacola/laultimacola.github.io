@@ -14,7 +14,8 @@ Juego de pixel art para el navegador. De día buceas en el río y consigues ingr
 | Q o X | Dash |
 | E | Actuar y hablar |
 | Tab | Bolsa |
-| F | Domar |
+| F | Domar; en la portada y en la pausa, enviar feedback |
+| Mouse | Botones y opciones, y pegar en los combates |
 | M / P | Sonido / Pausa |
 | T | Pantalla completa |
 
@@ -39,6 +40,8 @@ Los navegadores se conectan directo entre sí (WebRTC), así que cada uno puede 
 - `reina.js`: la jefa secreta
 - `codigos.js`: códigos secretos
 - `dos.js`: qué es de cada jugador, y pantalla completa
+- `raton.js`: el mouse
+- `feedback.js`: el cuadro para mandar comentarios
 - `red.js`: salas con código y conexión
 
 No usa librerías ni necesita instalación: basta con abrir `index.html`. Las partidas se guardan en el navegador de quien juega.

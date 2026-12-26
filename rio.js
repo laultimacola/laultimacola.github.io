@@ -82,8 +82,8 @@ function bolsaUpd() {
   if (J.act && l[bolsa.i]?.k === 'palo') { bolsa = null; Rio.tirarPalo(); }
 }
 function bolsaDraw() {
-  const l = cosas(), i0 = Math.max(0, bolsa.i - 6); panel(92, 22, 200, 172); T('Bolsa', 102, 30, '#ffd070', 0, null, 2); T('Tab cerrar', 282, 34, '#a890c0', 1); if (!l.length) T('Vacía. Como tu cuenta.', 192, 100, '#c8b0e0', .5);
-  l.slice(i0, i0 + 7).forEach((o, j) => { const i = i0 + j, y = 52 + j * 17; if (i === bolsa.i) R(98, y - 2, 188, 17, '#5c3c80'); g.drawImage(ingr(o.k), 102, y - 1); T(o.n, 123, y + 3); }); const s = l[bolsa.i]; if (s) wrap(s.d, 180).forEach((t, i) => T(t, 102, 173 + i * 10, '#c8b0e0'));
+  const l = cosas(), i0 = Math.max(0, bolsa.i - 6); modal('bolsa'); panel(92, 22, 200, 172); zona(92, 22, 200, 172, null); zona(230, 26, 58, 18, 'bolsa'); T('Tab cerrar', 282, 34, '#a890c0', 1); T('Bolsa', 102, 30, '#ffd070', 0, null, 2); if (!l.length) T('Vacía. Como tu cuenta.', 192, 100, '#c8b0e0', .5);
+  l.slice(i0, i0 + 7).forEach((o, j) => { const i = i0 + j, y = 52 + j * 17; zona(98, y - 2, 188, 17, 'act', () => { if (bolsa) bolsa.i = i; }); if (i === bolsa.i) R(98, y - 2, 188, 17, '#5c3c80'); g.drawImage(ingr(o.k), 102, y - 1); T(o.n, 123, y + 3); }); const s = l[bolsa.i]; if (s) wrap(s.d, 180).forEach((t, i) => T(t, 102, 173 + i * 10, '#c8b0e0'));
 }
 
 // ---------- Escena ----------
@@ -258,16 +258,16 @@ const Rio = {
     cada(() => this.dibPJ());
     fx();
     if (ay > -10 && ay < H + 10) { g.globalAlpha = .3; for (let x = cx - cx % 4; x < cx + W; x += 4) if (suelo(x) > AGUA) R(x, AGUA + Math.sin(x * .06 + clock * 2) * 1.5, 4, 8, '#58d0d0'); g.globalAlpha = 1; for (let x = cx - cx % 4; x < cx + W; x += 4) if (suelo(x) > AGUA) R(x, AGUA + Math.sin(x * .06 + clock * 2) * 1.5, 4, 1, (x >> 2) % 7 < 3 ? '#fff' : '#b0f0e8'); }
-    const c = !mg && !dlg && this.cerca(), bc = !mg && !dlg && this.bichoCerca(); if (c) { const x = c.ost ? c.ost.x : c.x || p.x, y = (c.ost ? c.ost.y - 16 : c.x ? c.y - 46 : p.y - 46) + Math.sin(clock * 5) * 2, s = c.ost ? 'E abrir' : c.casa ? 'E tocar la puerta' : c.puerta ? 'E puerta de musgo' : c.jefe ? (G.jefe ? 'E revancha' : 'E negociar') : c.k === 'sopa' ? (c.st === 'corte' ? 'Está creciendo' : 'E cortar') : c.k === 'brocheta' ? 'E batirse' : c.k === 'risotto' ? 'E cortar hongo' : 'E lanzar red'; T(s, x, y, c.st === 'corte' ? '#ff9080' : '#ffe070', .5, INK); }
-    if (bc) T('F domar', bc.x, bc.y - 58, '#ffa8c0', .5, INK);
+    const c = !mg && !dlg && this.cerca(), bc = !mg && !dlg && this.bichoCerca(); if (c) { const x = c.ost ? c.ost.x : c.x || p.x, y = (c.ost ? c.ost.y - 16 : c.x ? c.y - 46 : p.y - 46) + Math.sin(clock * 5) * 2, s = c.ost ? 'E abrir' : c.casa ? 'E tocar la puerta' : c.puerta ? 'E puerta de musgo' : c.jefe ? (G.jefe ? 'E revancha' : 'E negociar') : c.k === 'sopa' ? (c.st === 'corte' ? 'Está creciendo' : 'E cortar') : c.k === 'brocheta' ? 'E batirse' : c.k === 'risotto' ? 'E cortar hongo' : 'E lanzar red'; { const w = Math.max(44, tw(s) + 10); zona(x - w / 2, y - 5, w, c.ost ? 34 : 60); } T(s, x, y, c.st === 'corte' ? '#ff9080' : '#ffe070', .5, INK); }
+    if (bc) { T('F domar', bc.x, bc.y - 58, '#ffa8c0', .5, INK); zona(bc.x - 28, bc.y - 63, 56, 15, 'domar'); }
     g.restore(); if (q === 2) R(0, 0, W, H, 'rgba(255,96,48,.13)');
     const hx = p.x - cx, tapa = hx < (DOS ? 212 : 118) && p.y - cy - 46 < (DOS ? 56 : 74); g.globalAlpha = tapa ? .3 : 1; // el panel no tapa al personaje
     panel(6, 6, 86, 35); T('Vida', 11, 10, '#ff9098'); R(38, 11, 48, 6, INK); R(39, 12, 46 * clamp(this.vida / 100, 0, 1), 4, this.vida < 35 && clock * 6 % 2 < 1 ? '#fff' : '#e85868');
     T('Aire', 11, 20, '#a0f0f0'); R(38, 21, 48, 6, INK); R(39, 22, 46 * clamp(this.air / 100, 0, 1), 4, this.air < 30 ? '#ff6058' : '#58d8d8'); T('Sol', 11, 30, '#ffe080'); R(38, 31, 48, 6, INK); R(39, 32, 46 * clamp(this.t / this.sol, 0, 1), 4, '#ffc040');
     if (DOS) como(1 - act, () => { const o = this.p, sx = o.x - cx; if (sx < 0 || sx > W) { g.globalAlpha = 1; T(sx < 0 ? '←' : '→', sx < 0 ? 6 : W - 6, 100, PJC(), sx < 0 ? 0 : 1, INK, 2); g.globalAlpha = tapa ? .3 : 1; } panel(98, 6, 86, 25, '#2b1d45', PJC()); T('Vida', 103, 10, '#ff9098'); R(130, 11, 48, 6, INK); R(131, 12, 46 * (this.ko > 0 ? 0 : clamp(this.vida / 100, 0, 1)), 4, this.vida < 35 && clock * 6 % 2 < 1 ? '#fff' : '#e85868'); T('Aire', 103, 20, '#a0f0f0'); R(130, 21, 48, 6, INK); R(131, 22, 46 * clamp(this.air / 100, 0, 1), 4, this.air < 30 ? '#ff6058' : '#58d8d8'); });
-    dashHud(6, 45); T(G.correr ? 'Corre' : 'Camina', 55, 48, '#fff', 0, INK); let ix = 6; for (const k of ['llave', 'palo']) if (G[k]) { g.drawImage(ingr(k), ix, 60); ix += 18; } if (G.avisos) T('Avisos ' + G.avisos + '/3', ix, 63, '#ff9080', 0, INK);
+    zona(52, 45, 42, 12, 'run'); dashHud(6, 45); T(G.correr ? 'Corre' : 'Camina', 55, 48, '#fff', 0, INK); let ix = 6; for (const k of ['llave', 'palo']) if (G[k]) { g.drawImage(ingr(k), ix, 60); ix += 18; } if (G.avisos) T('Avisos ' + G.avisos + '/3', ix, 63, '#ff9080', 0, INK);
     g.globalAlpha = hx > W - 122 && p.y - cy - 46 < 34 ? .3 : 1;
-    panel(W - 104, 6, 98, 25); T('Día ' + G.dia, W - 99, 10, '#ffd070'); T(plata(G.din), W - 11, 10, '#fff', 1); T('Nevera ' + this.kg() + '/' + this.max() + ' kg', W - 99, 20, '#c8b0e0');
+    zona(W - 104, 6, 98, 46, 'bolsa'); panel(W - 104, 6, 98, 25); T('Día ' + G.dia, W - 99, 10, '#ffd070'); T(plata(G.din), W - 11, 10, '#fff', 1); T('Nevera ' + this.kg() + '/' + this.max() + ' kg', W - 99, 20, '#c8b0e0');
     this.bag.forEach((b, i) => g.drawImage(ingr(b.k), W - 22 - i % 6 * 16, 35 + (i / 6 | 0) * 15));
     g.globalAlpha = 1;
   }

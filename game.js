@@ -10,6 +10,7 @@ const PLATOS = {
 const CAZA = ['sopa', 'brocheta', 'pinzas', 'risotto'];
 const DIA_SEG = 220, NOCHE_SEG = 100, RACIONES = 2, CUOTAS = [5000, 10000, 16000, 24000];
 const ESTRELLA = [0, .5, .85, 1.2];
+const ESPERA_SEG = 52; // segundos que aguanta un cliente
 const PERFECTO = .8, RECHAZO = .5; // calidad mínima para que el cliente no se enoje / no devuelva el plato
 const COLA_DIAS = 2, LLAVE_PROB = .02, DASH_CD = 3, PILA = 10;
 const ARMAS = ['Cuchillo de plástico', 'Cuchillo de cocina', 'Cuchillo jamonero', 'Machete'];
@@ -34,9 +35,7 @@ const press = (k, i = 0) => { auInit(); if (Red.inv && k !== 'mute') { if (!KT[k
 addEventListener('keydown', e => { const k = MAP[e.code]; if (!k || e.ctrlKey || e.metaKey || escribe(e)) return; e.preventDefault(); if (!e.repeat) press(k); });
 const libera = k => { KT[k] = KS[0][k] = false; if (Red.inv) Red.env({ k, d: 0 }); };
 addEventListener('keyup', e => { const k = MAP[e.code]; if (k) libera(k); });
-addEventListener('blur', () => { soltar(); if (Red.inv) Red.env({ suelta: 1 }); if (Esc.pausable) pausa = true; });
-cv.addEventListener('pointerdown', e => { cv.focus(); if (e.pointerType === 'mouse' || !Esc.pausable || dlg) press('act'); });
-addEventListener('pointerup', e => { if (!e.target.dataset?.k) libera('act'); });
+addEventListener('blur', () => { soltar(); sueltaRaton(0); dedo = null; if (Red.inv) Red.env({ suelta: 1 }); if (Esc.pausable) pausa = true; });
 document.querySelectorAll('[data-k]').forEach(b => {
   b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); press(b.dataset.k); });
   for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, () => { b.classList.remove('on'); libera(b.dataset.k); });
@@ -65,12 +64,12 @@ function dlgUpd(dt) {
   if (J.act || J.jump) { if (dlg.n < s.length) dlg.n = s.length; else if (++dlg.i >= dlg.l.length) { const cb = dlg.cb; dlg = null; cb && cb(); } else { dlg.n = 0; sfx.mov(); } }
 }
 function dlgDraw() {
-  const [w, s] = dlg.l[dlg.i], hab = dlg.n < s.length && clock * 9 % 2 < 1;
+  const [w, s] = dlg.l[dlg.i], hab = dlg.n < s.length && clock * 9 % 2 < 1; modal();
   R(0, 0, W, H, 'rgba(18,12,34,.45)'); panel(8, 146, 368, 62);
   g.drawImage(face(w, hab ? 1 : 0), 14, 118); R(90, 152, 1, 50, '#6c4c80');
   T(NOM[w], 98, 153, '#ffd070'); let n = dlg.n | 0;
   wrap(s, 266).forEach((l, i) => { T(l.slice(0, Math.max(0, n)), 98, 167 + i * 11); n -= l.length + 1; });
-  if (dlg.op && dlg.i === dlg.l.length - 1 && dlg.n >= s.length) { let x = 98; dlg.op.forEach(([t], i) => { const w = tw(t) + 14; R(x, 190, w, 13, i === dlg.oi ? '#c83c40' : '#4a3468'); T(t, x + 7, 193, i === dlg.oi ? '#fff' : '#c8b0e0'); x += w + 6; }); }
+  if (dlg.op && dlg.i === dlg.l.length - 1 && dlg.n >= s.length) { let x = 98; dlg.op.forEach(([t], i) => { const w = tw(t) + 14; R(x, 190, w, 13, i === dlg.oi ? '#c83c40' : '#4a3468'); zona(x, 187, w, 19, 'act', () => { if (dlg && dlg.op) dlg.oi = i; }); T(t, x + 7, 193, i === dlg.oi ? '#fff' : '#c8b0e0'); x += w + 6; }); }
   else if (dlg.n >= s.length && clock * 3 % 2 < 1) T('E', 364, 195, '#ffd070');
 }
 const ir = e => { if (fadeCb) return; fade = .001; fadeCb = () => { parts = []; floats = []; aviso = null; Esc = e; e.init && e.init(); }; };
@@ -107,31 +106,33 @@ function mgDuelo(r, cb) {
         i++; d = null; t = 0; r.pose = 'idle'; pausaT = rnd(.35, .8); if (ok >= 4 || err >= 3) { mg = null; cb(err >= 3 ? 0 : 3 - err); }
       }
     },
-    draw() { panel(104, 46, 176, 50); T('En guardia: para con la flecha', 192, 52, '#ffe8b8', .5); if (d) { T(ar[d], 192, 66, '#ff7060', .5, INK, 2); R(142, 86, 100 * (1 - t / (1.15 - i * .1)), 3, '#ffd070'); } else T('…', 192, 68, '#a890c0', .5); T('♥'.repeat(3 - err), 112, 84, '#ff6070'); T(ok + '/4', 272, 84, '#80e080', 1); }
+    draw() {
+      if (MOUSE[VISTA].usado) ['left', 'up', 'down'].forEach((k, j) => { const x = 134 + j * 40; panel(x, 100, 36, 22, '#4a3468'); T(ar[k], x + 18, 104, '#fff', .5, INK, 2); zona(x, 98, 36, 26, k); });
+      panel(104, 46, 176, 50); T('En guardia: para con la flecha', 192, 52, '#ffe8b8', .5); if (d) { T(ar[d], 192, 66, '#ff7060', .5, INK, 2); R(142, 86, 100 * (1 - t / (1.15 - i * .1)), 3, '#ffd070'); } else T('…', 192, 68, '#a890c0', .5); T('♥'.repeat(3 - err), 112, 84, '#ff6070'); T(ok + '/4', 272, 84, '#80e080', 1); }
   };
 }
 // Hervor: mantener la temperatura en la franja
 function mgHervor(cb, pl = 'sopa') {
   let v = .2, vel = 0, pr = 0, t = 0;
   mg = {
-    upd(dt) { t += dt; vel += (K.act ? 1.5 : -1.2) * dt; vel = clamp(vel, -.7, .7); v += vel * dt; if (v < 0 || v > 1) { v = clamp(v, 0, 1); vel = 0; } if (v > .5 && v < .78) pr += dt / 2.3; if (pr >= 1 || t > 8) { mg = null; cb(clamp(1.25 - t / 12, .3, 1) * Math.min(1, pr + .1)); } },
-    draw() { panel(114, 20, 156, 68); T('Mantén E: hervor suave', 192, 26, '#ffe8b8', .5); R(142, 38, 12, 44, INK); R(143, 39, 10, 42, '#4a3468'); R(143, 39 + 42 * .22, 10, 42 * .28, '#68c860'); R(140, 38 + 42 * (1 - v), 16, 3, '#ff6058'); D(plato(pl, 1), 205, 82, false, .5); R(172, 80, 70, 3, INK); R(172, 80, 70 * pr, 3, '#ffd070'); }
+    upd(dt) { t += dt; vel += (K.act ? 1.5 : -1.2) * dt; vel = clamp(vel, -.7, .7); v += vel * dt; if (v < 0 || v > 1) { v = clamp(v, 0, 1); vel = 0; } if (v > .42 && v < .82) pr += dt / 1.9; if (pr >= 1 || t > 11) { mg = null; cb(clamp(1.3 - t / 18, .3, 1) * Math.min(1, pr + .1)); } },
+    draw() { panel(114, 20, 156, 68); T('Mantén E o clic: hervor', 192, 26, '#ffe8b8', .5); R(142, 38, 12, 44, INK); R(143, 39, 10, 42, '#4a3468'); R(143, 39 + 42 * .18, 10, 42 * .4, '#68c860'); R(140, 38 + 42 * (1 - v), 16, 3, '#ff6058'); D(plato(pl, 1), 205, 82, false, .5); R(172, 80, 70, 3, INK); R(172, 80, 70 * pr, 3, '#ffd070'); }
   };
 }
 // Parrilla: girar tres veces cuando pasa por el punto
 function mgParrilla(cb) {
   let a = 0, n = 0, q = 0, col = '';
   mg = {
-    upd(dt) { a += dt * (1.15 + n * .2); if (J.act || a > 1.1) { const d = Math.abs(a - RET() * (1.15 + n * .2) - .75); q += d < .08 ? 1 : d < .16 ? .7 : .25; col = d < .08 ? '#68c860' : d < .16 ? '#e0a030' : '#ff6058'; a = 0; n++; sfx.tch(); if (n >= 3) { mg = null; cb(q / 3); } } },
-    draw() { panel(114, 20, 156, 68); T('E: gira en el punto justo', 192, 26, '#ffe8b8', .5); D(plato('brocheta', 1), 192, 74, n % 2 === 1, .45); R(142, 76, 100, 7, INK); R(142 + 59, 76, 32, 7, '#e0a030'); R(142 + 68, 76, 14, 7, '#68c860'); R(142 + Math.min(1, a) * 98, 74, 3, 11, '#fff'); for (let i = 0; i < 3; i++) R(180 + i * 9, 36, 6, 3, i < n ? col : '#4a3468'); }
+    upd(dt) { const ve = .92 + n * .12; a += dt * ve; if (J.act || a > 1.1) { const d = Math.abs(a - RET() * ve - .75); q += d < .13 ? 1 : d < .24 ? .7 : .25; col = d < .13 ? '#68c860' : d < .24 ? '#e0a030' : '#ff6058'; a = 0; n++; sfx.tch(); if (n >= 3) { mg = null; cb(q / 3); } } },
+    draw() { panel(114, 20, 156, 68); T('E o clic: gira en lo verde', 192, 26, '#ffe8b8', .5); D(plato('brocheta', 1), 192, 74, n % 2 === 1, .45); R(142, 76, 100, 7, INK); R(142 + 51, 76, 48, 7, '#e0a030'); R(142 + 62, 76, 26, 7, '#68c860'); R(142 + Math.min(1, a) * 98, 74, 3, 11, '#fff'); for (let i = 0; i < 3; i++) R(180 + i * 9, 36, 6, 3, i < n ? col : '#4a3468'); }
   };
 }
 // Tabla: secuencia de flechas
 function mgTabla(cb) {
-  const ks = ['up', 'down', 'left', 'right'], ar = { up: '↑', left: '←', down: '↓', right: '→' }, s = Array.from({ length: 5 }, () => pick(ks)); let i = 0, er = 0, t = 0;
+  const ks = ['up', 'down', 'left', 'right'], ar = { up: '↑', left: '←', down: '↓', right: '→' }, s = Array.from({ length: 4 }, () => pick(ks)); let i = 0, er = 0, t = 0;
   mg = {
-    upd(dt) { t += dt; const h = ks.find(k => J[k]); if (h) { if (h === s[i]) { i++; sfx.tch(); } else { er++; sfx.mal(); } } if (i >= 5 || t > 7) { mg = null; cb(clamp((i / 5) * (1.15 - er * .15 - Math.max(0, t - 3) * .08), .2, 1)); } },
-    draw() { panel(114, 20, 156, 68); T('Corta: sigue las flechas', 192, 26, '#ffe8b8', .5); D(plato('pinzas', 1), 192, 66, false, .32); s.forEach((k, j) => T(ar[k], 156 + j * 18, 70, j < i ? '#68c860' : j === i ? '#ffd070' : '#8870a0', .5, null, j === i ? 2 : 1)); }
+    upd(dt) { t += dt; const h = ks.find(k => J[k]); if (h) { if (h === s[i]) { i++; sfx.tch(); } else { er++; sfx.mal(); } } if (i >= 4 || t > 10) { mg = null; cb(clamp((i / 4) * (1.15 - er * .1 - Math.max(0, t - 4) * .05), .2, 1)); } },
+    draw() { panel(114, 20, 156, 68); T('Corta: sigue las flechas', 192, 26, '#ffe8b8', .5); D(plato('pinzas', 1), 192, 66, false, .32); s.forEach((k, j) => zona(155 + j * 20, 64, 20, 24, j === i ? k : null)); s.forEach((k, j) => T(ar[k], 165 + j * 20, 70, j < i ? '#68c860' : j === i ? '#ffd070' : '#8870a0', .5, null, j === i ? 2 : 1)); }
   };
 }
 // Cocina: eliges el plato. Muestra cuántos te piden y cuántos ingredientes quedan
@@ -145,8 +146,8 @@ function mgMenu(cb) {
       else if (J.jump || J.left || J.right || (Noche.t <= 0 && !Noche.cl.length)) mg = null;
     },
     draw() {
-      const h = 34 + l.length * 17, y0 = 86 - h; panel(76, y0, 232, h); T('¿Qué cocinas?', 84, y0 + 7, '#ffd070'); T('Piden', 246, y0 + 7, '#c8b0e0', .5); T('Quedan', 281, y0 + 7, '#c8b0e0', .5);
-      l.forEach((k, j) => { const y = y0 + 18 + j * 17, n = pend(k), ok = hay(k); if (i === j) R(80, y, 224, 17, '#5c3c80'); g.globalAlpha = ok ? 1 : .4; g.drawImage(plato(k), 84, y - 1); T(PLATOS[k].c, 110, y + 5, i === j ? '#ffe070' : '#fff'); T(n || '-', 246, y + 5, n ? '#80f080' : '#8870a0', .5); T(k === 'arroz' ? 'Siempre' : G.stock[k].length, 281, y + 5, '#fff', .5); g.globalAlpha = 1; });
+      const h = 34 + l.length * 17, y0 = 86 - h; modal('jump'); panel(76, y0, 232, h); zona(76, y0, 232, h, null); T('¿Qué cocinas?', 84, y0 + 7, '#ffd070'); T('Piden', 246, y0 + 7, '#c8b0e0', .5); T('Quedan', 281, y0 + 7, '#c8b0e0', .5);
+      l.forEach((k, j) => { const y = y0 + 18 + j * 17, n = pend(k), ok = hay(k); zona(80, y, 224, 17, 'act', () => { i = j; }); if (i === j) R(80, y, 224, 17, '#5c3c80'); g.globalAlpha = ok ? 1 : .4; g.drawImage(plato(k), 84, y - 1); T(PLATOS[k].c, 110, y + 5, i === j ? '#ffe070' : '#fff'); T(n || '-', 246, y + 5, n ? '#80f080' : '#8870a0', .5); T(k === 'arroz' ? 'Siempre' : G.stock[k].length, 281, y + 5, '#fff', .5); g.globalAlpha = 1; });
       T('E cocinar    Espacio cerrar', 192, y0 + h - 11, '#a890c0', .5);
     }
   };
@@ -155,12 +156,11 @@ function mgCerveza(cb) {
   let v = 0, em = false, t = 0;
   mg = {
     upd(dt) { // soltar antes de la línea no sirve nada: hay que terminar de llenar
-      t += dt; if (K.act && t > .15) { em = true; v += dt * .62; } if (J.down) { mg = null; avisar('Dejaste la jarra. No se sirve a medias.'); return; }
+      t += dt; if (K.act && t > .15) { em = true; v += dt * .5; } if (J.down) { mg = null; avisar('Dejaste la jarra. No se sirve a medias.'); return; }
       if (v >= 1.05) { mg = null; avisar('¡Se desbordó! Hay que servir otra.'); sfx.mal(); return; }
-      if (em && !K.act) { em = false; v = Math.max(0, v - RET() * .62); if
- (v < .73) { avisar('Le falta: sigue hasta la línea.', 1.5); return; } mg = null; cb(Math.abs(v - .8) < .07 ? 1 : .85); }
+      if (em && !K.act) { em = false; v = Math.max(0, v - RET() * .5); if (v < .69) { avisar('Le falta: sigue hasta la línea.', 1.5); return; } mg = null; cb(Math.abs(v - .8) < .11 ? 1 : .85); }
     },
-    draw() { panel(114, 20, 156, 68); T('Mantén E hasta la línea', 192, 26, '#ffe8b8', .5); R(176, 38, 32, 46, '#c8e0f0'); R(178, 38, 28, 44, '#2b1d45'); const h = 44 * Math.min(1, v); R(178, 82 - h, 28, h, '#c84878'); if (v > .05) R(178, 82 - h, 28, 4, '#fff'); R(170, 82 - 44 * .8, 44, 1, '#ffd070'); T('→', 160, 43, '#ffd070'); }
+    draw() { panel(114, 20, 156, 68); T('Mantén E o clic hasta ahí', 192, 26, '#ffe8b8', .5); R(176, 38, 32, 46, '#c8e0f0'); R(178, 38, 28, 44, '#2b1d45'); const h = 44 * Math.min(1, v); R(178, 82 - h, 28, h, '#c84878'); if (v > .05) R(178, 82 - h, 28, 4, '#fff'); R(170, 82 - 44 * .8, 44, 1, '#ffd070'); T('→', 160, 43, '#ffd070'); }
   };
 }
 
@@ -219,14 +219,14 @@ const Carta = {
   },
   draw() {
     if (this.nue.length) {
-      const k = this.nue[0], a = Math.min(1, this.t * 3); R(0, 0, W, H, '#a82c40'); g.save(); g.translate(W / 2, 98); g.rotate(clock * .15); g.fillStyle = '#c84448'; for (let i = 0; i < 12; i++) { g.rotate(Math.PI / 6); g.beginPath(); g.moveTo(0, 0); g.lineTo(300, -36); g.lineTo(300, 36); g.fill(); } g.restore();
+      zona(0, 0, W, H); const k = this.nue[0], a = Math.min(1, this.t * 3); R(0, 0, W, H, '#a82c40'); g.save(); g.translate(W / 2, 98); g.rotate(clock * .15); g.fillStyle = '#c84448'; for (let i = 0; i < 12; i++) { g.rotate(Math.PI / 6); g.beginPath(); g.moveTo(0, 0); g.lineTo(300, -36); g.lineTo(300, 36); g.fill(); } g.restore();
       T('Plato nuevo', W / 2, 16, '#ffe8b8', .5, INK); const s = plato(k, 1), z = a < 1 ? 1 : 1.5; D(s, W / 2, 160 + (1 - a) * 60, false, z);
       if (k !== 'brocheta') for (let i = 0; i < 6; i++) { const v = (clock * .5 + i / 6) % 1; g.globalAlpha = (1 - v) * .5; R(W / 2 - 30 + i * 12 + Math.sin(v * 7 + i) * 5, 72 - v * 36, 4, 8, '#fff'); } g.globalAlpha = 1;
       T(PLATOS[k].n, W / 2, 168, '#fff', .5, INK, tw(PLATOS[k].n) * 2 < 360 ? 2 : 1); T(PLATOS[k].d, W / 2, 192, '#ffe8b8', .5, INK); if (this.t > .7) T('E', W - 16, 200, '#ffe070', .5, INK); return;
     }
     fondoLocal(); R(0, 0, W, H, 'rgba(18,12,34,.6)'); panel(24, 12, 336, 192, '#f4e4c0', '#8c4838'); T('Carta de esta noche', W / 2, 20, '#7c2838', .5, null, 2); T('Antojo del pueblo: ' + PLATOS[G.antojo].c + ' (paga doble)', W / 2, 40, '#a85020', .5);
-    [...CAZA, 'arroz'].forEach((k, i) => { const y = 52 + i * 25, s = G.stock[k], no = s && !s.length; if (this.i === i) R(32, y - 1, 320, 24, '#ffc860'); g.globalAlpha = no ? .4 : 1; g.drawImage(plato(k), 38, y + 3); T(PLATOS[k].n, 68, y + 2, INK); T(k === 'arroz' ? PLATOS[k].d : s.length ? s.length + ' raciones  ' : 'Sin ingredientes', 68, y + 14, '#7c5868'); if (s && s.length) T('★'.repeat(Math.round(s.reduce((a, b) => a + b, 0) / s.length)), 68 + tw(s.length + ' raciones  '), y + 14, '#c87810'); T(plata(precio(k)), 312, y + 8, '#7c2838', 1); g.globalAlpha = 1; R(326, y + 6, 13, 13, INK); R(327, y + 7, 11, 11, '#fff8e8'); if (this.on[k] && !no) R(329, y + 9, 7, 7, '#48a050'); });
-    R(130, 178, 124, 18, this.i === 5 ? '#c83c40' : '#8c6868'); T('Subir la persiana', W / 2, 184, '#fff', .5);
+    [...CAZA, 'arroz'].forEach((k, i) => { const y = 52 + i * 25, s = G.stock[k], no = s && !s.length; zona(32, y - 1, 320, 25, 'act', () => { this.i = i; }); if (this.i === i) R(32, y - 1, 320, 24, '#ffc860'); g.globalAlpha = no ? .4 : 1; g.drawImage(plato(k), 38, y + 3); T(PLATOS[k].n, 68, y + 2, INK); T(k === 'arroz' ? PLATOS[k].d : s.length ? s.length + ' raciones  ' : 'Sin ingredientes', 68, y + 14, '#7c5868'); if (s && s.length) T('★'.repeat(Math.round(s.reduce((a, b) => a + b, 0) / s.length)), 68 + tw(s.length + ' raciones  '), y + 14, '#c87810'); T(plata(precio(k)), 312, y + 8, '#7c2838', 1); g.globalAlpha = 1; R(326, y + 6, 13, 13, INK); R(327, y + 7, 11, 11, '#fff8e8'); if (this.on[k] && !no) R(329, y + 9, 7, 7, '#48a050'); });
+    zona(130, 177, 124, 20, 'act', () => { this.i = 5; }); R(130, 178, 124, 18, this.i === 5 ? '#c83c40' : '#8c6868'); T('Subir la persiana', W / 2, 184, '#fff', .5);
   }
 };
 
@@ -364,7 +364,7 @@ const Noche = {
     for (const c of this.cl) {
       const tx = SILLAS[c.s]; if (c.st === 'llega') { c.x -= 90 * dt; if (c.x <= tx) { c.x = tx; c.st = 'mira'; c.t = .8; } }
       else if (c.st === 'mira') { c.t -= dt; if (c.t <= 0) this.pide(c); }
-      else if (c.st === 'espera') { c.pa -= dt / (36 * (1 + G.mej.farol * .25)); if (c.pa <= 0) { c.st = 'va'; c.mal = true; this.r.ido++; this.combo = 0; this.r.res.push(1); sfx.mal(); flota('¡Me voy!', c.x, 70, '#ff7060'); } }
+      else if (c.st === 'espera') { c.pa -= dt / (ESPERA_SEG * (1 + G.mej.farol * .25)); if (c.pa <= 0) { c.st = 'va'; c.mal = true; this.r.ido++; this.combo = 0; this.r.res.push(1); sfx.mal(); flota('¡Me voy!', c.x, 70, '#ff7060'); } }
       else if (c.st === 'come') { c.t -= dt; if (c.t <= 0) { c.st = 'va'; const [a, b] = c.pago; this.r.ventas += a; this.r.prop += b; this.r.n++; this.r.res.push(c.nota); G.din += a + b; this.suc[c.s] = true; sfx.moneda(); flota('+' + plata(a + b), c.x, 84, '#ffd070'); chispas(c.x, 100, 10, ['#ffe070', '#fff'], 60); if (c.vip === 'petra') avisar(c.k === 'pinzas' ? 'Petra: «Cruje como el basalto.»' : 'Petra: «Blando. Sedimentario.»', 4); if (c.vip === 'lia') avisar('Lía: «No he visto nada. ¿Hay para llevar?»', 4); } }
       else if (c.st === 'va') c.x += 100 * dt;
     }
@@ -372,7 +372,8 @@ const Noche = {
     if (this.t <= 0 && !this.cl.length && !mg && !(DOS && Otro.mg)) { this.fin = true; ir(Cierre); }
   },
   jugador(dt) {
-    const p = this.p, ax = (K.right ? 1 : 0) - (K.left ? 1 : 0); if (ax) p.dir = ax; p.x = clamp(p.x + (ax * (G.correr ? 165 : 110) + dash(p)) * dt, 46, 358); p.an += ax ? dt * (G.correr ? 16 : 10) : 0; this.mov = ax;
+    const p = this.p, ax = (K.right ? 1 : 0) - (K.left ? 1 : 0);
+    if (ax) p.dir = ax; p.x = clamp(p.x + (ax * (G.correr ? 165 : 110) + dash(p)) * dt, 46, 358); p.an += ax ? dt * (G.correr ? 16 : 10) : 0; this.mov = ax;
     if (J.act) { const o = this.obj(); if (o) { if (o.a === 'coc') this.cocinar(); if (o.a === 'tir') this.tirar(); if (o.a === 'ser') this.servir(o.c, o.h); if (o.a === 'lim') { delete this.suc[o.i]; G.din += 5; sfx.tch(); chispas(SILLAS[o.i], 130, 8, ['#c0f8ff', '#fff'], 40); } if (o.a === 'beb') { if (this.man.length >= 2) avisar('Manos llenas: sirve primero.'); else mgCerveza(q => { this.man.push({ k: 'beb', q }); q >= .9 ? sfx.bien() : sfx.ok(); }); } } }
   },
   dibPJ() {
@@ -391,7 +392,7 @@ const Noche = {
     Charla.draw(); let tacho = false; cada(() => { if (this.man.length && this.p.x >= 66 && this.p.x < 87) tacho = true; }); D(basurero(tacho), 82, 172);
     const p = this.p; if (G.mascota) { const a = act ? this.f2.p : p; if (!act) this.px = (this.px ?? a.x) + (a.x - a.dir * 34 - (this.px ?? a.x)) * .06; D(bicho(G.mascota), this.px, 206, a.dir > 0, .6); }
     cada(() => this.dibPJ());
-    fx(); const o = !mg && !dlg && this.obj(); if (o) T(o.s, clamp(p.x, 60, 322), 204, '#ffe070', .5, INK);
+    fx(); const o = !mg && !dlg && this.obj(); if (o) { const x = clamp(p.x, 60, 322), w = tw(o.s) + 12; T(o.s, x, 204, '#ffe070', .5, INK); zona(x - w / 2, 198, w, 18); }
     R(0, 0, W, H, 'rgba(255,140,40,.05)');
     panel(6, 4, 92, 16); T(plata(G.din), 12, 9, '#ffd070'); T(this.t > 0 ? 'Cierre ' + Math.ceil(this.t) : 'Últimos', 92, 9, '#fff', 1); dashHud(6, 24); if (this.combo > 1) T('×' + this.combo, 108, 6, '#ffe070', 0, INK, 2);
   }
@@ -403,8 +404,8 @@ function fx() {
   for (const f of floats) T(f.s, f.x, f.y - (1.3 - f.t) * 16, f.c, .5, INK);
 }
 function paso(dt) {
-  clock += dt; baile = Math.max(0, baile - dt); cada(() => { if (!pausa) { Dash.cd = Math.max(0, Dash.cd - dt); Dash.t = Math.max(0, Dash.t - dt); } if (J.run && Esc.pausable) { G.correr = !G.correr; avisar((DOS ? BRUK.nombre + ': ' : '') + (G.correr ? 'corriendo' : 'caminando'), 1); } });
-  if (J.mute) { silencio(); avisar(AU.mudo ? 'Sonido apagado' : 'Sonido activado', 1.5); } if (J.pausa && Esc.pausable && !dlg) pausa = !pausa; else if (pausa && (J.act || J.jump)) { pausa = false; limpiar(); }
+  ratones(); clock += dt; baile = Math.max(0, baile - dt); cada(() => { if (!pausa) { Dash.cd = Math.max(0, Dash.cd - dt); Dash.t = Math.max(0, Dash.t - dt); } if (J.run && Esc.pausable) { G.correr = !G.correr; avisar((DOS ? BRUK.nombre + ': ' : '') + (G.correr ? 'corriendo' : 'caminando'), 1); } });
+  if (J.mute) { silencio(); avisar(AU.mudo ? 'Sonido apagado' : 'Sonido activado', 1.5); } if (JS[0].domar && FB.puede()) { limpiar(); FB.abrir(); } else if (J.pausa && Esc.pausable && !dlg) pausa = !pausa; else if (pausa && (J.act || J.jump)) { pausa = false; limpiar(); }
   if (!pausa) {
     for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; p.t -= dt; if (p.b && p.y < AGUA) p.t = 0; } parts = parts.filter(p => p.t > 0); for (const f of floats) f.t -= dt; floats = floats.filter(f => f.t > 0); shake = Math.max(0, shake - dt); if (aviso && (aviso.t -= dt) <= 0) aviso = null;
     if (fadeCb) { fade += dt * 3; if (fade >= 1) { const f = fadeCb; fadeCb = null; f(); } } else {
@@ -415,11 +416,11 @@ function paso(dt) {
   limpiar();
 }
 function dibujar() {
-  g.setTransform(1, 0, 0, 1, 0, 0); if (shake > 0) g.translate(Math.round(rnd(-3, 3)), Math.round(rnd(-2, 2)));
-  Esc.draw(); if (mg) { g.translate(0, Esc === Rio ? -42 : 126); mg.draw(); } g.setTransform(1, 0, 0, 1, 0, 0);
+  VISTA = act; ZONAS[VISTA] = []; g.setTransform(1, 0, 0, 1, 0, 0); if (shake > 0) g.translate(Math.round(rnd(-3, 3)), Math.round(rnd(-2, 2)));
+  Esc.draw(); if (mg) { g.translate(0, Esc === Rio ? -42 : 126); modal(); mg.draw(); } g.setTransform(1, 0, 0, 1, 0, 0);
   if (aviso && !dlg) { const w = tw(aviso.s) + 14; panel(W / 2 - w / 2, Esc === Noche ? 24 : 186, w, 17); T(aviso.s, W / 2, Esc === Noche ? 29 : 191, '#fff', .5); }
   if (bolsa) bolsaDraw(); if (dlg) como(0, dlgDraw); if (baile > 0) baileDraw(); if (fade > 0) { const n = Math.ceil(fade * 14); g.fillStyle = INK; for (let y = 0; y < 14; y++) for (let x = 0; x < 24; x++) g.fillRect(x * 16 + 8 - n * 8 / 14 | 0, y * 16 + 8 - n * 8 / 14 | 0, Math.ceil(n * 16 / 14), Math.ceil(n * 16 / 14)); }
-  if (pausa) { R(0, 0, W, H, 'rgba(18,12,34,.7)'); T('Pausa', W / 2, 40, '#ffe070', .5, INK, 3); ['Flechas o WASD: moverte y bucear', 'Espacio: saltar', 'Shift: alternar correr y caminar', 'Q o X: dash en el piso (en combate, también en el aire)', 'E: actuar    Tab: bolsa    F: domar', 'M: sonido    T: pantalla completa    P: pausa'].forEach((s, i) => T(s, W / 2, 80 + i * 14, '#fff', .5)); T('E para seguir', W / 2, 176, '#ffe070', .5); }
+  if (pausa) { modal(); R(0, 0, W, H, 'rgba(18,12,34,.7)'); T('Pausa', W / 2, 40, '#ffe070', .5, INK, 3); ['Flechas o WASD: moverte y bucear', 'Espacio: saltar', 'Shift: alternar correr y caminar', 'Q o X: dash en el piso (en combate, también en el aire)', 'E: actuar    Tab: bolsa    F: domar', 'Mouse: botones y opciones, y pegar en los combates', 'M: sonido    T: pantalla completa    P: pausa'].forEach((s, i) => T(s, W / 2, 80 + i * 14, '#fff', .5)); T('E para seguir', W / 2, 176, '#ffe070', .5); FB.boton(W / 2 - 39, 190); }
 }
 let ant = performance.now();
 function loop(n) { const dt = Math.min(.05, (n - ant) / 1000); ant = n; Red.antes(n); paso(dt); dibujar(); Red.despues(); musica(); requestAnimationFrame(loop); }

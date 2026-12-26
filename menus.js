@@ -33,8 +33,8 @@ const Editor = {
   draw() { const act2 = act; como(this.seg ? 1 : 0, () => this.pinta(act2)); },
   pinta(act2) {
     fondoLocal(); R(0, 0, W, H, 'rgba(18,12,34,.72)'); T(DOS ? this.seg ? 'Invitado' : 'Anfitrión' : 'Tu personaje', 20, 12, this.seg ? '#80d8ff' : '#ffe070', 0, INK, 2); if (DOS && act2 !== +this.seg) T('Elige la otra persona', 364, 18, '#c8b0e0', 1, INK); panel(16, 34, 132, 168, '#3c6c80'); R(18, 160, 128, 40, '#5cac48'); R(18, 160, 128, 3, '#9ad850'); D(human(BRUK, clock * 5 % 4 | 0), 58, 192, false, 2.5); g.drawImage(face('bruk', clock * 2 % 4 < .5 ? 1 : 0), 72, 28); D(swimmer(clock * 4 % 2 | 0), 116, 180);
-    panel(158, 34, 210, 168); Object.keys(OPC).forEach((k, i) => { const y = 40 + i * 14, on = this.i === i; if (on) R(162, y - 2, 202, 13, '#5c3c80'); T(OPC[k][0], 168, y + 1, on ? '#ffe070' : '#c8b0e0'); T((on ? '← ' : '') + OPC[k][1][this.l[k]] + (on ? ' →' : ''), 358, y + 1, '#fff', 1); });
-    ['Al azar', DOS && !this.seg && !G.look2 ? 'Siguiente' : 'Empezar'].forEach((s, i) => { const on = this.i === 9 + i; R(170 + i * 98, 178, 88, 16, on ? '#c83c40' : '#4a3468'); T(s, 214 + i * 98, 183, '#fff', .5); });
+    panel(158, 34, 210, 168); Object.keys(OPC).forEach((k, i) => { const y = 40 + i * 14, on = this.i === i; if (act2 === +this.seg) { zona(162, y - 2, 124, 14, 'left', () => { this.i = i; }); zona(286, y - 2, 78, 14, 'right', () => { this.i = i; }); } if (on) R(162, y - 2, 202, 13, '#5c3c80'); T(OPC[k][0], 168, y + 1, on ? '#ffe070' : '#c8b0e0'); T((on ? '← ' : '') + OPC[k][1][this.l[k]] + (on ? ' →' : ''), 358, y + 1, '#fff', 1); });
+    ['Al azar', DOS && !this.seg && !G.look2 ? 'Siguiente' : 'Empezar'].forEach((s, i) => { const on = this.i === 9 + i; if (act2 === +this.seg) zona(170 + i * 98, 177, 88, 18, 'act', () => { this.i = 9 + i; this.bot = i; }); R(170 + i * 98, 178, 88, 16, on ? '#c83c40' : '#4a3468'); T(s, 214 + i * 98, 183, '#fff', .5); });
   }
 };
 
@@ -65,8 +65,8 @@ const Ranuras = {
   },
   draw() {
     Titulo.fondo(); R(0, 0, W, H, 'rgba(18,12,34,.6)'); T(Modo.online ? 'Partida para la sala' : 'Partidas guardadas', W / 2, 16, '#ffe070', .5, INK, 2);
-    this.s.forEach((s, i) => { const x = 16 + i * 120, on = this.i === i; panel(x, 44, 112, 142, on ? '#4a3070' : '#2b1d45', on ? '#ffe070' : '#7c5c90'); T('Ranura ' + (i + 1), x + 56, 51, on ? '#ffe070' : '#c8b0e0', .5); if (on && this.m >= 0) { this.ops().forEach((t, j) => { if (this.m === j) R(x + 6, 74 + j * 20, 100, 16, '#c83c40'); T(t, x + 56, 79 + j * 20, '#fff', .5); }); return; } if (!s) { T('Vacía', x + 56, 104, '#8870a0', .5); return; } T('Día ' + s.dia, x + 56, 70, '#fff', .5, null, 2); T(plata(s.din) + ' perlas', x + 56, 92, '#ffd070', .5); T('Deuda ' + plata(s.deuda), x + 56, 104, '#c8b0e0', .5); g.drawImage(arma(s.mej.filo), x + 39, 118); if (s.mascota) D(bicho(s.mascota), x + 56, 180, false, .8); });
-    T('Se guarda solo al final de cada día', W / 2, 200, '#e8d8f0', .5, INK);
+    this.s.forEach((s, i) => { const x = 16 + i * 120, on = this.i === i; panel(x, 44, 112, 142, on ? '#4a3070' : '#2b1d45', on ? '#ffe070' : '#7c5c90'); T('Ranura ' + (i + 1), x + 56, 51, on ? '#ffe070' : '#c8b0e0', .5); if (this.m < 0) zona(x, 44, 112, 142, 'act', () => { this.i = i; }); else zona(x, 44, 112, 142, null, on ? null : () => { this.i = i; this.m = 0; this.borra = false; }); if (on && this.m >= 0) { this.ops().forEach((t, j) => { zona(x + 4, 72 + j * 20, 104, 20, 'act', () => { if (this.m !== j) { this.m = j; this.borra = false; } }); if (this.m === j) R(x + 6, 74 + j * 20, 100, 16, '#c83c40'); T(t, x + 56, 79 + j * 20, '#fff', .5); }); return; } if (!s) { T('Vacía', x + 56, 104, '#8870a0', .5); return; } T('Día ' + s.dia, x + 56, 70, '#fff', .5, null, 2); T(plata(s.din) + ' perlas', x + 56, 92, '#ffd070', .5); T('Deuda ' + plata(s.deuda), x + 56, 104, '#c8b0e0', .5); g.drawImage(arma(s.mej.filo), x + 39, 118); if (s.mascota) D(bicho(s.mascota), x + 56, 180, false, .8); });
+    T('Se guarda solo al final de cada día', W / 2, 200, '#e8d8f0', .5, INK); if (this.m < 0) volverZ();
   }
 };
 
@@ -89,21 +89,22 @@ const Cierre = {
   draw() {
     fondoLocal(); R(0, 0, W, H, 'rgba(18,12,34,.65)'); panel(34, 8, 316, 200, '#f4e4c0', '#8c4838'); const r = Noche.r, c = CUOTAS[Math.min(G.cuota, 3)], f = (3 - G.dia % 3) % 3;
     if (!this.pag) {
-      T('Cierre del día ' + G.dia, W / 2, 18, '#7c2838', .5, null, 2); const l = [['Clientes servidos', r.n], ['Se fueron enojados', r.ido], ['Ventas', plata(r.ventas)], ['Propinas', plata(r.prop)], ['Mejor combo', '×' + Noche.mc], ['En la caja', plata(G.din)]]; l.forEach(([a, b], i) => { if (this.t < i * .12) return; T(a, 64, 42 + i * 14, i === 5 ? '#7c2838' : INK); T(b, 320, 42 + i * 14, i === 5 ? '#7c2838' : INK, 1); });
+      zona(0, 0, W, H); T('Cierre del día ' + G.dia, W / 2, 18, '#7c2838', .5, null, 2); const l = [['Clientes servidos', r.n], ['Se fueron enojados', r.ido], ['Ventas', plata(r.ventas)], ['Propinas', plata(r.prop)], ['Mejor combo', '×' + Noche.mc], ['En la caja', plata(G.din)]]; l.forEach(([a, b], i) => { if (this.t < i * .12) return; T(a, 64, 42 + i * 14, i === 5 ? '#7c2838' : INK); T(b, 320, 42 + i * 14, i === 5 ? '#7c2838' : INK, 1); });
       R(60, 128, 264, 1, '#c8a080'); T('Reseñas', 64, 135, '#7c5868'); T('★'.repeat(Math.max(1, Math.round(this.med))), 320, 135, '#c87810', 1); T(this.fr, W / 2, 149, INK, .5); T('Mañana el pueblo quiere: ' + PLATOS[G.antojo].c + ' ×2', W / 2, 164, '#a85020', .5); if (!G.mej.armario) T('Sin armario, lo que sobra se echa a perder', W / 2, 177, '#7c5868', .5); T('E continuar', W / 2, 192, '#7c2838', .5); return;
     }
     if (this.pag === 2) {
       T('Armario', 48, 18, '#7c2838', 0, null, 2); T('Una pila de ' + PILA + ' por casillero', 336, 23, '#7c5868', 1);
-      for (let j = 0; j < 3; j++) { const y = 46 + j * 40, ab = j < G.mej.armario, k = G.arm[j], n = k ? Math.min(PILA, G.stock[k].length) : 0; if (this.i === j && ab) R(42, y - 3, 300, 36, '#ffc860'); R(50, y, 32, 30, INK); R(52, y + 2, 28, 26, ab ? '#a86c40' : '#584858'); if (ab && k) g.drawImage(ingr(k), 58, y + 8); T(!ab ? 'Bloqueado: cómpralo en Mejoras' : k ? PLATOS[k].ing : 'Vacío', 92, y + 6, ab ? INK : '#a89080'); if (ab && k) { R(92, y + 19, 122, 7, INK); R(93, y + 20, 120 * n / PILA, 5, '#48a050'); T(n + '/' + PILA, 222, y + 19, '#7c5868'); } if (this.i === j && ab) T('← →', 332, y + 11, '#7c2838', 1); }
-      T('Lo que no guardes se echa a perder', W / 2, 168, '#7c5868', .5); R(122, 181, 140, 18, this.i === G.mej.armario ? '#c83c40' : '#8c6868'); T(f ? 'Dormir' : 'Atender al cobrador', W / 2, 186, '#fff', .5); return;
+      for (let j = 0; j < 3; j++) { const y = 46 + j * 40, ab = j < G.mej.armario, k = G.arm[j], n = k ? Math.min(PILA, G.stock[k].length) : 0; if (ab) zona(42, y - 3, 300, 36, 'act', () => { this.i = j; }); if (this.i === j && ab) R(42, y - 3, 300, 36, '#ffc860'); R(50, y, 32, 30, INK); R(52, y + 2, 28, 26, ab ? '#a86c40' : '#584858'); if (ab && k) g.drawImage(ingr(k), 58, y + 8); T(!ab ? 'Bloqueado: cómpralo en Mejoras' : k ? PLATOS[k].ing : 'Vacío', 92, y + 6, ab ? INK : '#a89080'); if (ab && k) { R(92, y + 19, 122, 7, INK); R(93, y + 20, 120 * n / PILA, 5, '#48a050'); T(n + '/' + PILA, 222, y + 19, '#7c5868'); } if (this.i === j && ab) T('← →', 332, y + 11, '#7c2838', 1); }
+      T('Lo que no guardes se echa a perder', W / 2, 168, '#7c5868', .5); zona(122, 180, 140, 20, 'act', () => { this.i = G.mej.armario; }); R(122, 181, 140, 18, this.i === G.mej.armario ? '#c83c40' : '#8c6868'); T(f ? 'Dormir' : 'Atender al cobrador', W / 2, 186, '#fff', .5); return;
     }
     T('Mejoras', 48, 16, '#7c2838', 0, null, 2); T('Caja: ' + plata(G.din), 336, 15, '#7c2838', 1); T('Cuota ' + plata(c) + (f ? ' en ' + f + (f > 1 ? ' días' : ' día') : ': HOY'), 336, 26, f ? '#7c5868' : '#c82838', 1);
-    MEJORAS.forEach((m, i) => { const y = 41 + i * 27, n = G.mej[m.k], mx = m.p.length; if (this.i === i) R(42, y - 3, 300, 26, '#ffc860'); T(m.k === 'filo' ? ARMAS[n] : m.n, 50, y, INK); T(m.k === 'filo' && n < mx ? 'Siguiente: ' + ARMAS[n + 1] : m.d, 50, y + 12, '#7c5868'); if (m.k === 'filo') g.drawImage(arma(n), 176, y - 2); for (let j = 0; j < mx; j++) { R(228 + j * 12, y + 5, 9, 9, INK); R(229 + j * 12, y + 6, 7, 7, j < n ? '#48a050' : '#fff8e8'); } T(n < mx ? plata(m.p[n]) : 'Máximo', 332, y + 6, n < mx && G.din < m.p[n] ? '#a89080' : '#7c2838', 1); });
-    R(122, 184, 140, 18, this.i === 5 ? '#c83c40' : '#8c6868'); T(G.mej.armario ? 'Ir al armario' : f ? 'Dormir' : 'Atender al cobrador', W / 2, 189, '#fff', .5);
+    MEJORAS.forEach((m, i) => { const y = 41 + i * 27, n = G.mej[m.k], mx = m.p.length; zona(42, y - 3, 300, 27, 'act', () => { this.i = i; }); if (this.i === i) R(42, y - 3, 300, 26, '#ffc860'); T(m.k === 'filo' ? ARMAS[n] : m.n, 50, y, INK); T(m.k === 'filo' && n < mx ? 'Siguiente: ' + ARMAS[n + 1] : m.d, 50, y + 12, '#7c5868'); if (m.k === 'filo') g.drawImage(arma(n), 176, y - 2); for (let j = 0; j < mx; j++) { R(228 + j * 12, y + 5, 9, 9, INK); R(229 + j * 12, y + 6, 7, 7, j < n ? '#48a050' : '#fff8e8'); } T(n < mx ? plata(m.p[n]) : 'Máximo', 332, y + 6, n < mx && G.din < m.p[n] ? '#a89080' : '#7c2838', 1); });
+    zona(122, 183, 140, 20, 'act', () => { this.i = 5; }); R(122, 184, 140, 18, this.i === 5 ? '#c83c40' : '#8c6868'); T(G.mej.armario ? 'Ir al armario' : f ? 'Dormir' : 'Atender al cobrador', W / 2, 189, '#fff', .5);
   }
 };
 
 // ---------- Título ----------
+const VERSION = 'v12';
 const Titulo = {
   init() { hacerTerreno(); AU.mode = 'noche'; const s = leer(0); vestir(s?.look); },
   upd() { if (J.act || J.jump) { sfx.bien(); ir(Modo); } },
@@ -116,6 +117,6 @@ const Titulo = {
   },
   draw() {
     this.fondo(); const y = 26 + Math.sin(clock * 1.5) * 2; T('LA ÚLTIMA', W / 2, y, '#fff4d0', .5, '#7c2048', 3); T('COLA', W / 2, y + 28, '#ffb840', .5, '#7c2048', 5);
-    T('v11', W - 6, 6, '#fff', 1, INK); T('Pulsa E para empezar', W / 2, 172, clock * 2 % 2 < 1.4 ? '#ffe070' : '#fff', .5, INK); T('Flechas y E en los menús | P muestra los controles', W / 2, 203, '#e8d8f0', .5, INK);
+    zona(0, 0, W, H); FB.boton(6, 5); T(VERSION, W - 6, 6, '#fff', 1, INK); T('Pulsa E o haz clic para empezar', W / 2, 172, clock * 2 % 2 < 1.4 ? '#ffe070' : '#fff', .5, INK); T('Con teclado o con mouse | P muestra los controles', W / 2, 203, '#e8d8f0', .5, INK);
   }
 };
