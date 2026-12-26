@@ -4,6 +4,7 @@
 // Los clics del invitado llegan por red.js.
 const ZONAS = [[], []], MOUSE = [{ usado: false, k: null }, { usado: false, k: null }];
 let VISTA = 0, colaRaton = [];
+let FB = { abierta: false, puede: () => false, boton() { }, cerrar() { } }; // buzón vacío: si buzon.js no carga, el juego sigue sin ese botón
 
 // k: tecla que aprieta (null: ninguna). sel(x, y): qué deja elegido antes de apretarla
 function zona(x, y, w, h, k = 'act', sel = null) { const m = g.getTransform(); ZONAS[VISTA].push({ x: x + m.e, y: y + m.f, w, h, k, sel }); }

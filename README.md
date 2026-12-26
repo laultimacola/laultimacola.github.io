@@ -41,7 +41,7 @@ Los navegadores se conectan directo entre sí (WebRTC), así que cada uno puede 
 - `codigos.js`: códigos secretos
 - `dos.js`: qué es de cada jugador, y pantalla completa
 - `raton.js`: el mouse
-- `feedback.js`: el cuadro para mandar comentarios
+- `buzon.js`: el cuadro para mandar comentarios
 - `red.js`: salas con código y conexión
 
 No usa librerías ni necesita instalación: basta con abrir `index.html`. Las partidas se guardan en el navegador de quien juega.

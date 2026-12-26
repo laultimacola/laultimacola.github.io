@@ -423,5 +423,5 @@ function dibujar() {
   if (pausa) { modal(); R(0, 0, W, H, 'rgba(18,12,34,.7)'); T('Pausa', W / 2, 40, '#ffe070', .5, INK, 3); ['Flechas o WASD: moverte y bucear', 'Espacio: saltar', 'Shift: alternar correr y caminar', 'Q o X: dash en el piso (en combate, también en el aire)', 'E: actuar    Tab: bolsa    F: domar', 'Mouse: botones y opciones, y pegar en los combates', 'M: sonido    T: pantalla completa    P: pausa'].forEach((s, i) => T(s, W / 2, 80 + i * 14, '#fff', .5)); T('E para seguir', W / 2, 176, '#ffe070', .5); FB.boton(W / 2 - 39, 190); }
 }
 let ant = performance.now();
-function loop(n) { const dt = Math.min(.05, (n - ant) / 1000); ant = n; Red.antes(n); paso(dt); dibujar(); Red.despues(); musica(); requestAnimationFrame(loop); }
+function loop(n) { requestAnimationFrame(loop); const dt = Math.min(.05, (n - ant) / 1000); ant = n; Red.antes(n); paso(dt); dibujar(); Red.despues(); musica(); } // el próximo cuadro se pide primero: un error suelto no congela el juego
 // El arranque está al final de reina.js, cuando ya cargó todo

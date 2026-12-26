@@ -104,7 +104,7 @@ const Cierre = {
 };
 
 // ---------- Título ----------
-const VERSION = 'v12';
+const VERSION = 'v13';
 const Titulo = {
   init() { hacerTerreno(); AU.mode = 'noche'; const s = leer(0); vestir(s?.look); },
   upd() { if (J.act || J.jump) { sfx.bien(); ir(Modo); } },
